@@ -18,7 +18,7 @@ export default async function MenuItemPage({
   return (
     <div className="min-h-screen">
       {item ? (
-        <div className="w-full max-w-2xl">
+        <div className="w-full">
           <MenuItemDetails
             id={item.id}
             title={item.name}

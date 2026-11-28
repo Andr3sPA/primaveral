@@ -30,8 +30,10 @@ type MenuItem = RouterOutputs["menu"]["getMenuItems"][number];
 // Componente para editar los detalles de un elemento del menú
 export default function EditMenuItemDialog({
   menuItem,
+  trigger,
 }: {
   menuItem: MenuItem;
+  trigger?: React.ReactElement;
 }) {
   const [open, setOpen] = React.useState(false);
   const [name, setName] = React.useState(menuItem.name);
@@ -99,9 +101,11 @@ export default function EditMenuItemDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-          Editar
-        </DropdownMenuItem>
+        {trigger ?? (
+          <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+            Editar
+          </DropdownMenuItem>
+        )}
       </DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>
