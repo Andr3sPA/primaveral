@@ -92,14 +92,14 @@ function MenuItemDetails({
 
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-10 lg:py-14">
-      <div className="text-muted-foreground mb-8 flex items-center gap-3 text-sm">
+      <div className="text-muted-foreground mb-8 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
         <button onClick={() => router.back()} className="hover:text-foreground">
           Colección
         </button>
         <span>/</span>
-        <span>{category}</span>
+        <span className="min-w-0 break-words">{category}</span>
         <span>/</span>
-        <span className="text-foreground">{title}</span>
+        <span className="text-foreground min-w-0 break-words">{title}</span>
       </div>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] lg:gap-14">
         <div className="relative">
@@ -154,15 +154,15 @@ function MenuItemDetails({
 
         <Card className="border-primary/15 bg-card/85 rounded-[1.75rem] shadow-none">
           <CardContent className="p-6 sm:p-9">
-            <div className="flex items-start justify-between gap-5">
-              <div>
+            <div className="flex min-w-0 items-start justify-between gap-4 sm:gap-5">
+              <div className="min-w-0">
                 <Badge
                   variant="outline"
                   className="border-primary/25 text-primary mb-4 rounded-full"
                 >
                   {category}
                 </Badge>
-                <h1 className="font-display text-primary text-4xl leading-[0.95] font-semibold tracking-tight sm:text-5xl lg:text-6xl">
+                <h1 className="font-display text-primary text-3xl leading-[0.98] font-semibold tracking-tight break-words sm:text-5xl sm:leading-[0.95] lg:text-6xl">
                   {title}
                 </h1>
               </div>
