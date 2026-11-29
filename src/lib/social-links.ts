@@ -24,3 +24,36 @@ export function createAvailabilityWhatsAppUrl({
   url.searchParams.set("text", details);
   return url.toString();
 }
+
+export function createOrderSupportWhatsAppUrl({
+  orderId,
+  createdAt,
+  status,
+  items,
+  total,
+}: {
+  orderId: string;
+  createdAt: Date;
+  status: string;
+  items: { name: string; quantity: number }[];
+  total: string;
+}) {
+  const clean = (value: string) => value.replace(/[\r\n\t]+/g, " ").trim();
+  const details = [
+    "Hola, necesito ayuda con un pedido realizado en Primaveral.",
+    `Pedido: #${clean(orderId)}.`,
+    `Fecha: ${createdAt.toLocaleDateString("es-CO", {
+      dateStyle: "medium",
+    })}.`,
+    `Estado: ${clean(status)}.`,
+    "Productos:",
+    ...items.map(
+      (item) => `- ${clean(item.name)} (cantidad: ${item.quantity})`,
+    ),
+    `Total: ${clean(total)}.`,
+    "¿Me pueden ayudar, por favor?",
+  ].join("\n");
+  const url = new URL(WHATSAPP_CHAT_URL);
+  url.searchParams.set("text", details);
+  return url.toString();
+}

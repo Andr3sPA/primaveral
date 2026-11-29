@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createAvailabilityWhatsAppUrl } from "../src/lib/social-links";
+import {
+  createAvailabilityWhatsAppUrl,
+  createOrderSupportWhatsAppUrl,
+} from "../src/lib/social-links";
 import { getProductImages } from "../src/lib/product-images";
 import {
   filterCatalogProducts,
@@ -41,6 +44,34 @@ test("availability contact link includes product details when no variants apply"
 
   assert.match(url.searchParams.get("text") ?? "", /Bolso/);
   assert.doesNotMatch(url.searchParams.get("text") ?? "", /Talla:|Color:/);
+});
+
+test("order support link shares useful order context through the existing WhatsApp chat", () => {
+  const url = new URL(
+    createOrderSupportWhatsAppUrl({
+      orderId: "order-123",
+      createdAt: new Date("2026-06-03T12:00:00.000Z"),
+      status: "En preparación",
+      items: [
+        { name: "Blusa bordada", quantity: 2 },
+        { name: "Bolso", quantity: 1 },
+      ],
+      total: "$ 180.000",
+    }),
+  );
+  const message = url.searchParams.get("text") ?? "";
+
+  assert.equal(
+    url.origin + url.pathname,
+    "https://api.whatsapp.com/message/L4SSJI6CVEXJL1",
+  );
+  assert.match(message, /Pedido: #order-123/);
+  assert.match(message, /Estado: En preparación/);
+  assert.match(message, /Blusa bordada \(cantidad: 2\)/);
+  assert.match(message, /Bolso \(cantidad: 1\)/);
+  assert.match(message, /Total: \$ 180\.000/);
+  assert.match(message, /¿Me pueden ayudar, por favor\?/);
+  assert.doesNotMatch(message, /reembolso|devolución/i);
 });
 
 test("product gallery keeps old single-image products compatible", () => {
