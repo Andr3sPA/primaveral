@@ -36,8 +36,12 @@ export default function DeleteMenuItemDialog({
 
   const { mutate: deleteMenuItem, isPending } =
     api.menu.deleteMenuItem.useMutation({
-      onSuccess: () => {
-        toast.success("Elemento del menú eliminado exitosamente");
+      onSuccess: (result) => {
+        toast.success(
+          result.status === "archived"
+            ? "La prenda tiene pedidos asociados y se ocultó para conservar su historial."
+            : "Elemento del menú eliminado exitosamente",
+        );
         void utils.menu.getMenuItems.invalidate();
       },
       onError: (error) => {
@@ -59,8 +63,9 @@ export default function DeleteMenuItemDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
           <AlertDialogDescription>
-            Esta acción no se puede deshacer. Se eliminará permanentemente el
-            elemento <strong>{menuItem.name}</strong> del menú.
+            Si <strong>{menuItem.name}</strong> aparece en pedidos, se ocultará
+            para conservar su historial. Si no tiene pedidos asociados, se
+            eliminará permanentemente.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

@@ -104,9 +104,35 @@ export const menuRouter = createTRPCRouter({
 
   deleteMenuItem: adminProcedure
     .input(z.string().cuid())
-    .mutation(({ ctx, input }) =>
-      ctx.db.menuItem.delete({ where: { id: input } }),
-    ),
+    .mutation(async ({ ctx, input }) => {
+      const orderItemCount = await ctx.db.orderItem.count({
+        where: { menuItemId: input },
+      });
+
+      if (orderItemCount > 0) {
+        await ctx.db.menuItem.update({
+          where: { id: input },
+          data: { available: false },
+        });
+        return { status: "archived" as const };
+      }
+
+      try {
+        await ctx.db.menuItem.delete({ where: { id: input } });
+        return { status: "deleted" as const };
+      } catch (error) {
+        const orderItemsAfterDeleteFailure = await ctx.db.orderItem.count({
+          where: { menuItemId: input },
+        });
+        if (orderItemsAfterDeleteFailure === 0) throw error;
+
+        await ctx.db.menuItem.update({
+          where: { id: input },
+          data: { available: false },
+        });
+        return { status: "archived" as const };
+      }
+    }),
 
   getMenuItems: adminProcedure.query(({ ctx }) =>
     ctx.db.menuItem.findMany({ orderBy: { createdAt: "desc" } }),

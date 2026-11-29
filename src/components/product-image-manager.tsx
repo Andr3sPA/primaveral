@@ -26,7 +26,6 @@ export function ProductImageManager({
   onUploadingChange?: (isUploading: boolean) => void;
 }) {
   const [isUploading, setIsUploading] = useState(false);
-  const [imageUrl, setImageUrl] = useState("");
   const [watermarkText, setWatermarkText] = useState("");
   const [watermarkPosition, setWatermarkPosition] = useState<WatermarkPosition>(
     DEFAULT_WATERMARK_POSITION,
@@ -87,23 +86,6 @@ export function ProductImageManager({
     }
   }
 
-  function addImageUrl() {
-    try {
-      const url = new URL(imageUrl);
-      if (!["http:", "https:"].includes(url.protocol)) {
-        throw new Error("La URL debe comenzar con http:// o https://");
-      }
-      if (images.length >= MAX_IMAGES) {
-        toast.error(`Puedes agregar hasta ${MAX_IMAGES} fotos por producto`);
-        return;
-      }
-      onChange([...images, url.toString()]);
-      setImageUrl("");
-    } catch {
-      toast.error("Escribe una URL de imagen válida");
-    }
-  }
-
   function moveImage(index: number, offset: -1 | 1) {
     const destination = index + offset;
     if (destination < 0 || destination >= images.length) return;
@@ -138,7 +120,7 @@ export function ProductImageManager({
       />
       <p className="text-muted-foreground text-xs">
         Estos ajustes se aplican a cada archivo nuevo que selecciones. Las fotos
-        ya guardadas y las que agregues mediante URL no se modifican.
+        ya guardadas no se modifican.
       </p>
       <Input
         type="file"
@@ -156,24 +138,6 @@ export function ProductImageManager({
           Procesando y subiendo fotos…
         </p>
       )}
-      <div className="flex gap-2">
-        <Input
-          type="url"
-          value={imageUrl}
-          disabled={isUploading || images.length >= MAX_IMAGES}
-          onChange={(event) => setImageUrl(event.currentTarget.value)}
-          placeholder="https://... (opcional)"
-          aria-label="URL de una foto"
-        />
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!imageUrl || isUploading || images.length >= MAX_IMAGES}
-          onClick={addImageUrl}
-        >
-          Agregar URL
-        </Button>
-      </div>
       {images.length > 0 ? (
         <ol className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {images.map((image, index) => (

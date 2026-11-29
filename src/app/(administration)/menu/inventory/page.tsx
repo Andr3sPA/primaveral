@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { PackagePlus, Trash2 } from "lucide-react";
+import { PackagePlus, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/trpc/react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { getProductCategoryLabel } from "@/lib/product-categories";
+import EditMenuItemDialog from "@/components/InventoryTable/EditMenuItemDialog";
 
 export default function InventoryPage() {
   const utils = api.useUtils();
@@ -25,8 +26,12 @@ export default function InventoryPage() {
     onError: (error) => toast.error(error.message),
   });
   const remove = api.menu.deleteMenuItem.useMutation({
-    onSuccess: () => {
-      toast.success("Producto eliminado");
+    onSuccess: (result) => {
+      toast.success(
+        result.status === "archived"
+          ? "La prenda tiene pedidos asociados y se ocultó para conservar su historial."
+          : "Producto eliminado",
+      );
       void utils.menu.getMenuItems.invalidate();
     },
     onError: (error) => toast.error(error.message),
@@ -81,7 +86,18 @@ export default function InventoryPage() {
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium">{product.name}</p>
+                  <EditMenuItemDialog
+                    menuItem={product}
+                    trigger={
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 text-left font-medium hover:underline"
+                        aria-label={`Editar ${product.name}`}
+                      >
+                        {product.name} <Pencil className="size-3.5" />
+                      </button>
+                    }
+                  />
                   <p className="mt-1 text-sm text-stone-500">
                     {getProductCategoryLabel(
                       product.productGroup,

@@ -91,7 +91,7 @@ function MenuItemDetails({
   };
 
   return (
-    <main className="mx-auto max-w-7xl px-6 py-8 lg:px-10 lg:py-14">
+    <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-10 lg:py-14">
       <div className="text-muted-foreground mb-8 flex items-center gap-3 text-sm">
         <button onClick={() => router.back()} className="hover:text-foreground">
           Colección
@@ -162,7 +162,7 @@ function MenuItemDetails({
                 >
                   {category}
                 </Badge>
-                <h1 className="font-display text-primary text-5xl leading-[0.9] font-semibold tracking-tight sm:text-6xl">
+                <h1 className="font-display text-primary text-4xl leading-[0.95] font-semibold tracking-tight sm:text-5xl lg:text-6xl">
                   {title}
                 </h1>
               </div>
