@@ -34,12 +34,16 @@ import {
   type WompiConfig,
 } from "@/server/payments/wompi";
 import { formatCOP } from "@/lib/format-currency";
+import { quoteShipping } from "@/server/shipping/shipping";
 
 const ORDER_NOTIFICATION_EMAIL = "primaveralbordados@gmail.com";
 const publicTrackingOrderSelect = {
   id: true,
   status: true,
   createdAt: true,
+  subtotal: true,
+  shippingCost: true,
+  shippingCarrier: true,
   total: true,
   orderItems: {
     select: {
@@ -78,6 +82,9 @@ async function sendNewOrderNotification({
   municipality,
   department,
   lines,
+  subtotal,
+  shippingCost,
+  shippingCarrier,
   total,
 }: {
   orderId: string;
@@ -94,6 +101,9 @@ async function sendNewOrderNotification({
     fulfillmentType: "READY_TO_SHIP" | "SOURCED_TO_ORDER";
     leadTimeDays: number;
   }>;
+  subtotal: number;
+  shippingCost: number;
+  shippingCarrier: string;
   total: number;
 }) {
   const items = lines
@@ -118,7 +128,9 @@ async function sendNewOrderNotification({
     "Productos:",
     items,
     "",
-    `Total de productos: ${formatCOP(total)}`,
+    `Productos: ${formatCOP(subtotal)}`,
+    `Envío (${shippingCarrier}): ${formatCOP(shippingCost)}`,
+    `Total: ${formatCOP(total)}`,
   ].join("\n");
   const htmlItems = lines
     .map(
@@ -126,7 +138,7 @@ async function sendNewOrderNotification({
         `<li>${quantity} × ${escapeHtml(product.name)} — ${formatCOP(subtotal)}${fulfillmentType === "SOURCED_TO_ORDER" && leadTimeDays > 0 ? ` — entrega estimada: ${leadTimeDays} ${leadTimeDays === 1 ? "día" : "días"}` : ""}</li>`,
     )
     .join("");
-  const htmlContent = `<div lang="es" style="font-family:Arial,Helvetica,sans-serif;color:#35283b;line-height:1.6;"><h1 style="color:#48235c;">Nuevo pedido en Primaveral</h1><p><strong>Pedido:</strong> ${escapeHtml(orderId)}</p><p><strong>Cliente:</strong> ${escapeHtml(customerName)}<br><strong>Correo:</strong> ${escapeHtml(email)}<br><strong>Teléfono:</strong> ${escapeHtml(customerPhone)}<br><strong>Dirección:</strong> ${escapeHtml(address)}<br><strong>Municipio:</strong> ${escapeHtml(municipality)}<br><strong>Departamento:</strong> ${escapeHtml(department)}</p><h2>Productos</h2><ul>${htmlItems}</ul><p><strong>Total de productos:</strong> ${formatCOP(total)}</p><p>El costo de envío, si aplica, se confirma antes del despacho.</p></div>`;
+  const htmlContent = `<div lang="es" style="font-family:Arial,Helvetica,sans-serif;color:#35283b;line-height:1.6;"><h1 style="color:#48235c;">Nuevo pedido en Primaveral</h1><p><strong>Pedido:</strong> ${escapeHtml(orderId)}</p><p><strong>Cliente:</strong> ${escapeHtml(customerName)}<br><strong>Correo:</strong> ${escapeHtml(email)}<br><strong>Teléfono:</strong> ${escapeHtml(customerPhone)}<br><strong>Dirección:</strong> ${escapeHtml(address)}<br><strong>Municipio:</strong> ${escapeHtml(municipality)}<br><strong>Departamento:</strong> ${escapeHtml(department)}</p><h2>Productos</h2><ul>${htmlItems}</ul><p><strong>Subtotal de productos:</strong> ${formatCOP(subtotal)}<br><strong>Envío (${escapeHtml(shippingCarrier)}):</strong> ${formatCOP(shippingCost)}<br><strong>Total:</strong> ${formatCOP(total)}</p></div>`;
 
   await sendBrevoEmail({
     to: ORDER_NOTIFICATION_EMAIL,
@@ -179,6 +191,8 @@ export const createOrderInputSchema = z.object({
   saveAddress: z.boolean().default(false),
   confirmLivePayment: z.boolean().default(false),
   paymentMethod: z.enum(["cash", "wompi"]),
+  shippingRateId: z.string().cuid(),
+  quotedShippingCost: z.number().int().positive(),
 });
 
 export const orderRouter = createTRPCRouter({
@@ -278,77 +292,140 @@ export const orderRouter = createTRPCRouter({
           leadTimeDays: product.leadTimeDays,
         };
       });
-      const total = lines.reduce((sum, line) => sum + line.subtotal, 0);
+      const productSubtotal = lines.reduce(
+        (sum, line) => sum + line.subtotal,
+        0,
+      );
       const trackingToken = createOrderTrackingToken();
       const storedTrackingToken = digestOrderTrackingToken(trackingToken);
 
-      const order = await ctx.db.$transaction(async (tx) => {
-        if (customer && input.saveAddress) {
-          await tx.user.update({
-            where: { id: customer.id },
+      const { order, subtotal, shippingCost, shippingCarrier, total } =
+        await ctx.db.$transaction(async (tx) => {
+          if (customer && input.saveAddress) {
+            await tx.user.update({
+              where: { id: customer.id },
+              data: {
+                phone: input.phone?.trim() ? input.phone : null,
+                address: input.address,
+                municipality: input.municipality,
+                department: input.department,
+              },
+            });
+          }
+          for (const line of lines) {
+            const updated = await tx.menuItem.updateMany({
+              where: { id: line.product.id, stock: { gte: line.quantity } },
+              data: { stock: { decrement: line.quantity } },
+            });
+            if (updated.count !== 1) {
+              throw new TRPCError({
+                code: "CONFLICT",
+                message: `El stock de ${line.product.name} cambió. Intenta de nuevo.`,
+              });
+            }
+          }
+          const shippingRate = await tx.shippingRate.findUnique({
+            where: { id: input.shippingRateId },
+          });
+          const currentProducts = await tx.menuItem.findMany({
+            where: { id: { in: lines.map((line) => line.product.id) } },
+            select: { id: true, weightGrams: true },
+          });
+          const quote = quoteShipping({
+            lines: lines.map((line) => ({
+              productId: line.product.id,
+              quantity: line.quantity,
+            })),
+            products: currentProducts,
+            rates: shippingRate ? [shippingRate] : [],
+            municipality: input.municipality,
+            department: input.department,
+          });
+          const selectedRate =
+            quote.available &&
+            quote.options.find((option) => option.id === input.shippingRateId);
+          if (!selectedRate) {
+            throw new TRPCError({
+              code: "PRECONDITION_FAILED",
+              message:
+                "El envío ya no está disponible para esta dirección o peso. Actualiza la cotización antes de confirmar el pedido.",
+            });
+          }
+          const shippingCost = selectedRate.shippingCost;
+          const shippingCarrier = selectedRate.carrier;
+          if (shippingCost !== input.quotedShippingCost) {
+            throw new TRPCError({
+              code: "CONFLICT",
+              message:
+                "La tarifa o el margen de envío cambió desde la cotización. Actualízala para confirmar el nuevo total.",
+            });
+          }
+          const total = productSubtotal + shippingCost;
+          const order = await tx.order.create({
             data: {
-              phone: input.phone?.trim() ? input.phone : null,
+              userId: customer?.id,
+              guestEmail: customer ? null : input.email?.toLowerCase(),
+              trackingToken: storedTrackingToken,
+              guestName: customer
+                ? null
+                : input.name?.trim()
+                  ? input.name
+                  : null,
               address: input.address,
               municipality: input.municipality,
               department: input.department,
-            },
-          });
-        }
-
-        for (const line of lines) {
-          const updated = await tx.menuItem.updateMany({
-            where: { id: line.product.id, stock: { gte: line.quantity } },
-            data: { stock: { decrement: line.quantity } },
-          });
-          if (updated.count !== 1) {
-            throw new TRPCError({
-              code: "CONFLICT",
-              message: `El stock de ${line.product.name} cambió. Intenta de nuevo.`,
-            });
-          }
-        }
-        return tx.order.create({
-          data: {
-            userId: customer?.id,
-            guestEmail: customer ? null : input.email?.toLowerCase(),
-            trackingToken: storedTrackingToken,
-            guestName: customer ? null : input.name?.trim() ? input.name : null,
-            address: input.address,
-            municipality: input.municipality,
-            department: input.department,
-            phone: input.phone?.trim() ? input.phone : null,
-            total,
-            orderItems: {
-              create: lines.map((line) => ({
-                menuItemId: line.product.id,
-                quantity: line.quantity,
-                subtotal: line.subtotal,
-                fulfillmentType: line.fulfillmentType,
-                leadTimeDays: line.leadTimeDays,
-              })),
-            },
-            payment: {
-              create: {
-                method: wompiConfig?.paymentMethod ?? "cash",
-                status: "PENDING",
-                amount: total,
-                wompiEnvironment: wompiConfig?.environment ?? null,
-                statusToken: paymentStatusToken
-                  ? digestPaymentStatusToken(paymentStatusToken)
-                  : null,
+              phone: input.phone?.trim() ? input.phone : null,
+              subtotal: productSubtotal,
+              shippingCost,
+              shippingCarrier,
+              shippingBaseCost: selectedRate.shippingBaseCost,
+              shippingMarginPercent: selectedRate.shippingMarginPercent,
+              shippingWeightGrams: selectedRate.shippingWeightGrams,
+              total,
+              orderItems: {
+                create: lines.map((line) => ({
+                  menuItemId: line.product.id,
+                  quantity: line.quantity,
+                  subtotal: line.subtotal,
+                  fulfillmentType: line.fulfillmentType,
+                  leadTimeDays: line.leadTimeDays,
+                })),
+              },
+              payment: {
+                create: {
+                  method: wompiConfig?.paymentMethod ?? "cash",
+                  status: "PENDING",
+                  amount: total,
+                  wompiEnvironment: wompiConfig?.environment ?? null,
+                  statusToken: paymentStatusToken
+                    ? digestPaymentStatusToken(paymentStatusToken)
+                    : null,
+                },
               },
             },
-          },
-          select: {
-            id: true,
-            userId: true,
-            guestEmail: true,
-            status: true,
-            createdAt: true,
-            total: true,
-          },
+            select: {
+              id: true,
+              userId: true,
+              guestEmail: true,
+              status: true,
+              createdAt: true,
+              subtotal: true,
+              shippingCost: true,
+              shippingCarrier: true,
+              shippingBaseCost: true,
+              shippingMarginPercent: true,
+              shippingWeightGrams: true,
+              total: true,
+            },
+          });
+          return {
+            order,
+            subtotal: productSubtotal,
+            shippingCost,
+            shippingCarrier,
+            total,
+          };
         });
-      });
 
       const customerName = customer?.name ?? input.name ?? null;
       const customerPhone = input.phone?.trim()
@@ -365,6 +442,9 @@ export const orderRouter = createTRPCRouter({
           municipality: input.municipality,
           department: input.department,
           lines,
+          subtotal,
+          shippingCost,
+          shippingCarrier,
           total,
         }),
       );
@@ -385,7 +465,7 @@ export const orderRouter = createTRPCRouter({
             ? createWompiCheckoutData({
                 config: wompiConfig,
                 reference: order.id,
-                amount: order.total,
+                amount: total,
                 statusToken: paymentStatusToken,
                 customerEmail,
                 customerName: customerName ?? "Cliente",
@@ -566,6 +646,41 @@ export const orderRouter = createTRPCRouter({
       }
 
       return { id: currentOrder.id, status: input.status };
+    }),
+
+  recordActualShipping: adminProcedure
+    .input(
+      z.object({
+        orderId: z.string().cuid(),
+        actualShippingCost: z.number().int().min(0).max(100000000),
+        actualShippingWeightGrams: z.number().int().min(0).max(100000),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const order = await ctx.db.order.findUnique({
+        where: { id: input.orderId },
+        select: { id: true },
+      });
+      if (!order) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "El pedido ya no existe.",
+        });
+      }
+      return ctx.db.order.update({
+        where: { id: input.orderId },
+        data: {
+          actualShippingCost: input.actualShippingCost,
+          actualShippingWeightGrams: input.actualShippingWeightGrams,
+        },
+        select: {
+          id: true,
+          shippingCost: true,
+          shippingWeightGrams: true,
+          actualShippingCost: true,
+          actualShippingWeightGrams: true,
+        },
+      });
     }),
 
   confirmCashPayment: adminProcedure

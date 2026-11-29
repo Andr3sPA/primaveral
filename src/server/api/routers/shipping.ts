@@ -1,0 +1,134 @@
+import { z } from "zod";
+import { TRPCError } from "@trpc/server";
+import { adminProcedure, createTRPCRouter, publicProcedure } from "@/server/api/trpc";
+import { quoteShipping } from "@/server/shipping/shipping";
+
+const shippingRateFields = z.object({
+  destinationMunicipality: z.string().trim().min(2).max(100),
+  destinationDepartment: z.string().trim().min(2).max(100),
+  packageWeightGrams: z.number().int().min(0).max(10000),
+  minWeightGrams: z.number().int().min(1).max(100000),
+  maxWeightGrams: z.number().int().min(1).max(100000),
+  cost: z.number().int().min(1).max(100000000),
+  marginPercent: z.number().int().min(1).max(100).default(20),
+  active: z.boolean().default(true),
+});
+
+const validatedShippingRateFields = shippingRateFields.refine(
+  (rate) => rate.maxWeightGrams >= rate.minWeightGrams,
+  {
+    path: ["maxWeightGrams"],
+    message: "El peso máximo debe ser igual o mayor al mínimo.",
+  },
+);
+
+const quoteInput = z.object({
+  items: z
+    .array(
+      z.object({
+        productId: z.string().cuid(),
+        quantity: z.number().int().min(1).max(20),
+      }),
+    )
+    .min(1),
+  municipality: z.string().trim().min(2).max(100),
+  department: z.string().trim().min(2).max(100),
+});
+
+export const shippingRouter = createTRPCRouter({
+  quote: publicProcedure.input(quoteInput).query(async ({ ctx, input }) => {
+    const productIds = [...new Set(input.items.map((item) => item.productId))];
+    const [products, rates] = await Promise.all([
+      ctx.db.menuItem.findMany({
+        where: { id: { in: productIds }, available: true },
+        select: { id: true, weightGrams: true },
+      }),
+      ctx.db.shippingRate.findMany({ where: { active: true } }),
+    ]);
+
+    const quote = quoteShipping({
+      lines: input.items,
+      products,
+      rates,
+      municipality: input.municipality,
+      department: input.department,
+    });
+    if (!quote.available) return quote;
+    return {
+      available: true as const,
+      options: quote.options.map(
+        ({
+          id,
+          carrier,
+          originMunicipality,
+          originDepartment,
+          packageWeightGrams,
+          shippingWeightGrams,
+          shippingCost,
+        }) => ({
+          id,
+          carrier,
+          originMunicipality,
+          originDepartment,
+          packageWeightGrams,
+          shippingWeightGrams,
+          shippingCost,
+        }),
+      ),
+    };
+  }),
+
+  getRates: adminProcedure.query(({ ctx }) =>
+    ctx.db.shippingRate.findMany({
+      orderBy: [
+        { active: "desc" },
+        { destinationDepartment: "asc" },
+        { destinationMunicipality: "asc" },
+        { minWeightGrams: "asc" },
+      ],
+    }),
+  ),
+
+  createRate: adminProcedure
+    .input(validatedShippingRateFields)
+    .mutation(({ ctx, input }) =>
+      ctx.db.shippingRate.create({ data: input }),
+    ),
+
+  updateRate: adminProcedure
+    .input(
+      shippingRateFields
+        .extend({ id: z.string().cuid() })
+        .refine((rate) => rate.maxWeightGrams >= rate.minWeightGrams, {
+          path: ["maxWeightGrams"],
+          message: "El peso máximo debe ser igual o mayor al mínimo.",
+        }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const { id, ...data } = input;
+      const existing = await ctx.db.shippingRate.findUnique({ where: { id } });
+      if (!existing) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "La tarifa de envío ya no existe.",
+        });
+      }
+      return ctx.db.shippingRate.update({ where: { id }, data });
+    }),
+
+  deleteRate: adminProcedure
+    .input(z.string().cuid())
+    .mutation(async ({ ctx, input }) => {
+      const existing = await ctx.db.shippingRate.findUnique({
+        where: { id: input },
+      });
+      if (!existing) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "La tarifa de envío ya no existe.",
+        });
+      }
+      await ctx.db.shippingRate.delete({ where: { id: input } });
+      return { id: input };
+    }),
+});

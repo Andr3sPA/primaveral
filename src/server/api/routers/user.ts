@@ -326,6 +326,9 @@ export const userRouter = createTRPCRouter({
         id: true,
         status: true,
         createdAt: true,
+        subtotal: true,
+        shippingCost: true,
+        shippingCarrier: true,
         total: true,
         orderItems: {
           select: {

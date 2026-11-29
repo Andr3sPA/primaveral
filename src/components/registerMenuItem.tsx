@@ -38,6 +38,7 @@ const schema = z
       .nullable(),
     price: z.coerce.number().positive(),
     stock: z.coerce.number().int().min(0),
+    weightGrams: z.coerce.number().int().min(0).max(100000),
     sizes: z.string().optional(),
     colors: z.string().optional(),
     fulfillmentType: z.enum(["READY_TO_SHIP", "SOURCED_TO_ORDER"]),
@@ -66,6 +67,7 @@ export default function RegisterMenuItem() {
       productGroup: "BORDADOS",
       embroiderySubgroup: "BLUSAS",
       stock: 1,
+      weightGrams: 0,
       sizes: "S, M, L",
       colors: "",
       fulfillmentType: "READY_TO_SHIP",
@@ -234,6 +236,23 @@ export default function RegisterMenuItem() {
                 <FormControl>
                   <Input {...field} type="number" />
                 </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="weightGrams"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Peso estimado por unidad (gramos)</FormLabel>
+                <FormControl>
+                  <Input {...field} type="number" min={0} max={100000} />
+                </FormControl>
+                <p className="text-muted-foreground text-xs">
+                  Estima el peso de una unidad de esta prenda. Un peso de 0
+                  deja este producto sin cotización.
+                </p>
                 <FormMessage />
               </FormItem>
             )}

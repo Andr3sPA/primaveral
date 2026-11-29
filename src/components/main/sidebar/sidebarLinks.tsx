@@ -3,6 +3,7 @@ import {
   Archive,
   Fingerprint,
   TableProperties,
+  Truck,
   UserRoundCog,
 } from "lucide-react";
 import { auth } from "@/server/auth";
@@ -11,6 +12,7 @@ const AdminLinks = [
   { text: "Pedidos", link: "/orders/", icon: TableProperties },
   { text: "Usuarios", link: "/users/", icon: UserRoundCog },
   { text: "Inventario", link: "/menu/inventory/", icon: Archive },
+  { text: "Envíos", link: "/admin/shipping/", icon: Truck },
   {
     text: "Marca invisible",
     link: "/admin/watermark/",

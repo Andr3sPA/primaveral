@@ -32,6 +32,9 @@ interface Order {
   status: OrderStatus;
   createdAt: Date;
   updatedAt: Date;
+  subtotal: number;
+  shippingCost: number;
+  shippingCarrier: string | null;
   total: number;
   phone: string | null;
   address: string;
@@ -284,7 +287,7 @@ export function OrdersTable() {
                     {new Date(order.createdAt).toLocaleDateString("es-CO")}
                   </p>
                   <p className="font-semibold">
-                    Total de productos {formatCOP(order.total)}
+                    Total {formatCOP(order.total)}
                   </p>
                   <OrderDetailsDialog orderId={order.id} />
                 </li>

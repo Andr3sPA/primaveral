@@ -12,7 +12,6 @@ import { z } from "zod";
 import { api } from "@/trpc/react";
 import { useCart } from "@/contexts/CartContext";
 import { formatCOP } from "@/lib/format-currency";
-import { WHATSAPP_CHAT_URL } from "@/lib/social-links";
 import { Button } from "./ui/button";
 import { Card, CardContent } from "./ui/card";
 import {
@@ -74,18 +73,57 @@ export function Checkout() {
     enabled: isAuthenticated,
   });
   const wompiAvailability = api.order.getWompiAvailability.useQuery();
+  const municipality = form.watch("municipality");
+  const department = form.watch("department");
+  const shippingQuote = api.shipping.quote.useQuery(
+    {
+      items: items.map((item) => ({
+        productId: item.id,
+        quantity: item.quantity,
+      })),
+      municipality,
+      department,
+    },
+    {
+      enabled:
+        items.length > 0 &&
+        municipality.trim().length >= 2 &&
+        department.trim().length >= 2,
+    },
+  );
+  const [selectedShippingRateId, setSelectedShippingRateId] = useState("");
   const [addressMode, setAddressMode] = useState<AddressMode>("new");
   const [saveNewAddress, setSaveNewAddress] = useState(false);
   const createOrder = api.order.createNew.useMutation({
     onSuccess: () => clearCart(),
   });
   const subtotal = getTotalPrice();
+  const selectedShippingOption =
+    shippingQuote.data?.available
+      ? shippingQuote.data.options.find(
+          (option) => option.id === selectedShippingRateId,
+        )
+      : undefined;
   const paymentMethod = form.watch("paymentMethod");
   const profile = profileQuery.data;
   const hasSavedAddress = Boolean(
     profile?.address && profile.municipality && profile.department,
   );
   const { reset, setValue, setError, handleSubmit } = form;
+
+  useEffect(() => {
+    if (!shippingQuote.data?.available) {
+      setSelectedShippingRateId("");
+      return;
+    }
+    if (
+      !shippingQuote.data.options.some(
+        (option) => option.id === selectedShippingRateId,
+      )
+    ) {
+      setSelectedShippingRateId(shippingQuote.data.options[0]?.id ?? "");
+    }
+  }, [selectedShippingRateId, shippingQuote.data]);
 
   useEffect(() => {
     if (!profile) return;
@@ -121,6 +159,17 @@ export function Checkout() {
   };
 
   const onSubmit = (values: CheckoutValues) => {
+    if (
+      shippingQuote.isFetching ||
+      shippingQuote.isError ||
+      !shippingQuote.data?.available ||
+      !selectedShippingOption ||
+      !shippingQuote.data.options.some(
+        (option) => option.id === selectedShippingRateId,
+      )
+    ) {
+      return;
+    }
     if (
       values.paymentMethod === "wompi" &&
       wompiAvailability.data?.available &&
@@ -164,6 +213,8 @@ export function Checkout() {
       saveAddress: isAuthenticated && addressMode === "new" && saveNewAddress,
       confirmLivePayment: values.confirmLivePayment,
       paymentMethod: values.paymentMethod,
+      shippingRateId: selectedShippingRateId,
+      quotedShippingCost: selectedShippingOption.shippingCost,
     });
   };
 
@@ -181,6 +232,7 @@ export function Checkout() {
 
   if (createOrder.isSuccess) {
     const checkout = createOrder.data.wompiCheckout;
+    const confirmedOrder = createOrder.data;
     return (
       <main className="botanical-page mx-auto max-w-xl px-4 py-16 text-center sm:px-6 sm:py-24">
         <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-100 text-emerald-700">
@@ -196,6 +248,24 @@ export function Checkout() {
               : "El pedido quedará pendiente hasta que Wompi confirme el pago. Continúa al checkout seguro de Sandbox para probarlo."
             : "Te contactaremos para confirmar los detalles y el pago. Gracias por elegir piezas hechas con calma."}
         </p>
+        <div className="mt-6 space-y-2 rounded-xl border border-[#d9c9df] bg-[#fbf6fa] p-4 text-left">
+          <p className="flex justify-between gap-4 text-sm">
+            <span>Productos</span>
+            <span className="store-price">
+              {formatCOP(confirmedOrder.subtotal)}
+            </span>
+          </p>
+          <p className="flex justify-between gap-4 text-sm">
+            <span>Envío estimado ({confirmedOrder.shippingCarrier})</span>
+            <span className="store-price">
+              {formatCOP(confirmedOrder.shippingCost)}
+            </span>
+          </p>
+          <p className="flex justify-between gap-4 border-t border-[#d9c9df] pt-2 font-semibold">
+            <span>Total</span>
+            <span className="store-price">{formatCOP(confirmedOrder.total)}</span>
+          </p>
+        </div>
         {checkout && (
           <form
             action={checkout.action}
@@ -586,6 +656,89 @@ export function Checkout() {
                     {profileQuery.error.message}
                   </p>
                 )}
+                <section
+                  aria-labelledby="shipping-quote-heading"
+                  aria-busy={shippingQuote.isFetching}
+                  className="space-y-3 rounded-xl border border-[#d9c9df] bg-white p-4"
+                >
+                  <h2
+                    id="shipping-quote-heading"
+                    className="font-semibold text-[#35203f]"
+                  >
+                    Cotización de envío
+                  </h2>
+                  {shippingQuote.isFetching && (
+                    <p role="status" className="text-sm text-[#514060]">
+                      Calculando opciones para la dirección...
+                    </p>
+                  )}
+                  {shippingQuote.isError && (
+                    <div className="space-y-2">
+                      <p role="alert" className="text-sm text-red-700">
+                        No fue posible cotizar el envío. Reintenta antes de
+                        confirmar el pedido.
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="min-h-11"
+                        disabled={shippingQuote.isFetching}
+                        onClick={() => void shippingQuote.refetch()}
+                      >
+                        Volver a cotizar
+                      </Button>
+                    </div>
+                  )}
+                  {!municipality.trim() || !department.trim() ? (
+                    <p className="text-sm leading-6 text-[#514060]">
+                      Indica municipio y departamento para consultar las
+                      tarifas configuradas.
+                    </p>
+                  ) : shippingQuote.data && !shippingQuote.data.available ? (
+                    <p role="status" className="text-sm leading-6 text-[#514060]">
+                      {shippingQuote.data.reason === "weight_not_configured"
+                        ? "El envío no está disponible hasta que se configure el peso real de cada producto."
+                        : "El envío no está disponible para esta dirección y peso hasta que se configure una tarifa real."}
+                    </p>
+                  ) : shippingQuote.data?.available ? (
+                    <fieldset className="space-y-2">
+                      <legend className="text-sm text-[#514060]">
+                        Peso estimado del paquete:{" "}
+                        {shippingQuote.data.options.find(
+                          (option) => option.id === selectedShippingRateId,
+                        )?.shippingWeightGrams ?? "—"}{" "}
+                        g (prendas + empaque)
+                      </legend>
+                      {shippingQuote.data.options.map((option) => (
+                        <label
+                          key={option.id}
+                          className="flex min-h-12 cursor-pointer items-start gap-3 rounded-lg border border-[#d9c9df] p-3"
+                        >
+                          <input
+                            type="radio"
+                            name="shippingRate"
+                            value={option.id}
+                            checked={selectedShippingRateId === option.id}
+                            onChange={() =>
+                              setSelectedShippingRateId(option.id)
+                            }
+                            className="mt-1 size-4"
+                          />
+                          <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3 gap-y-1 text-sm">
+                            <span className="font-medium">
+                              {option.carrier} · origen:{" "}
+                              {option.originMunicipality},{" "}
+                              {option.originDepartment}
+                            </span>
+                            <span className="store-price">
+                              {formatCOP(option.shippingCost)} estimado
+                            </span>
+                          </span>
+                        </label>
+                      ))}
+                    </fieldset>
+                  ) : null}
+                </section>
                 {createOrder.error && (
                   <p
                     role="alert"
@@ -596,32 +749,38 @@ export function Checkout() {
                 )}
                 <div className="rounded-xl border border-[#d9c9df] bg-[#fbf6fa] p-4 text-base leading-6 text-[#35203f]">
                   <p className="flex flex-wrap items-baseline justify-between gap-x-3 font-semibold">
-                    <span>
-                      {paymentMethod === "wompi"
-                        ? "Importe de los productos en Wompi"
-                        : "Total de productos"}
-                    </span>
+                    <span>Subtotal de productos</span>
                     <span className="store-price">{formatCOP(subtotal)}</span>
                   </p>
-                  <p className="mt-1 text-[#514060]">
-                    El envío se cobra por separado si aplica. Te confirmaremos
-                    el valor antes de enviar el pedido.
+                  <p className="mt-2 flex justify-between gap-3 text-[#514060]">
+                    <span>Envío estimado</span>
+                    <span className="store-price">
+                      {selectedShippingOption
+                        ? formatCOP(selectedShippingOption.shippingCost)
+                        : "No disponible"}
+                    </span>
                   </p>
-                  <a
-                    href={WHATSAPP_CHAT_URL}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-2 inline-flex min-h-11 items-center font-medium text-[#48235c] underline underline-offset-4"
-                  >
-                    Consultar costo de envío por WhatsApp
-                  </a>
+                  <p className="mt-2 flex justify-between gap-3 border-t border-[#d9c9df] pt-2 font-semibold">
+                    <span>Total</span>
+                    <span className="store-price">
+                      {selectedShippingOption
+                        ? formatCOP(
+                            subtotal + selectedShippingOption.shippingCost,
+                          )
+                        : "No disponible"}
+                    </span>
+                  </p>
                 </div>
                 <Button
                   type="submit"
                   disabled={
                     createOrder.isPending ||
                     !items.length ||
-                    (isAuthenticated && profileQuery.isLoading)
+                    (isAuthenticated && profileQuery.isLoading) ||
+                    shippingQuote.isFetching ||
+                    shippingQuote.isError ||
+                    !shippingQuote.data?.available ||
+                    !selectedShippingRateId
                   }
                   className="min-h-12 w-full rounded-full bg-[#48235c] px-4 py-3 text-base font-semibold whitespace-normal text-white hover:bg-[#382047]"
                 >
@@ -733,14 +892,49 @@ export function Checkout() {
                 </div>
               ))}
             </div>
-            <div className="mt-6 flex justify-between border-t border-[#e7dbea] pt-5 text-lg font-semibold text-[#35203f]">
-              <span>Total de productos</span>
-              <span className="store-price">{formatCOP(subtotal)}</span>
+            <div className="mt-6 space-y-2 border-t border-[#e7dbea] pt-5 text-base text-[#35203f]">
+              <p className="flex justify-between gap-3">
+                <span>Subtotal de productos</span>
+                <span className="store-price">{formatCOP(subtotal)}</span>
+              </p>
+              <p className="flex justify-between gap-3">
+                <span>Envío estimado</span>
+                <span className="store-price">
+                  {shippingQuote.data?.available
+                    ? formatCOP(
+                        shippingQuote.data.options.find(
+                          (option) => option.id === selectedShippingRateId,
+                        )?.shippingCost ?? 0,
+                      )
+                    : "No disponible"}
+                </span>
+              </p>
+              <p className="flex justify-between gap-3 border-t border-[#e7dbea] pt-2 text-lg font-semibold">
+                <span>Total</span>
+                <span className="store-price">
+                  {shippingQuote.data?.available
+                    ? formatCOP(
+                        subtotal +
+                          (shippingQuote.data.options.find(
+                            (option) => option.id === selectedShippingRateId,
+                          )?.shippingCost ?? 0),
+                      )
+                    : "No disponible"}
+                </span>
+              </p>
             </div>
-            <p className="text-store-muted mt-3 text-base leading-6">
-              El envío no está incluido. Te confirmaremos cualquier costo antes
-              de despachar.
-            </p>
+            {!shippingQuote.data?.available && (
+              <p className="text-store-muted mt-3 text-base leading-6">
+                El pedido no se puede confirmar hasta que haya una tarifa real
+                para el peso y destino indicados.
+              </p>
+            )}
+            {selectedShippingOption && (
+              <p className="text-store-muted mt-3 text-sm leading-6">
+                El costo mostrado es una estimación con margen de seguridad; el
+                cobro final de la transportadora puede variar según el paquete.
+              </p>
+            )}
           </CardContent>
         </Card>
       </aside>
