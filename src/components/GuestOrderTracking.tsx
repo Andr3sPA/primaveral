@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatCOP } from "@/lib/format-currency";
 import { getOrderStatusLabel } from "@/lib/order-status";
+import { createOrderSupportWhatsAppUrl } from "@/lib/social-links";
 import { api } from "@/trpc/react";
 
 const orderSteps = ["PENDING", "PREPARING", "READY", "DELIVERED"] as const;
@@ -323,6 +324,29 @@ export function GuestOrderTracking({ token }: { token: string }) {
                 enviaremos un correo cuando cambie el estado del pedido.
               </p>
             </section>
+            <Button
+              asChild
+              size="lg"
+              variant="outline"
+              className="min-h-12 w-full text-base sm:w-auto"
+            >
+              <a
+                href={createOrderSupportWhatsAppUrl({
+                  orderId: order.id,
+                  createdAt: order.createdAt,
+                  status: getOrderStatusLabel(order.status),
+                  items: order.orderItems.map((item) => ({
+                    name: item.menuItem.name,
+                    quantity: item.quantity,
+                  })),
+                  total: formatCOP(order.total),
+                })}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Contactar a un asesor por WhatsApp
+              </a>
+            </Button>
           </CardContent>
         </Card>
       )}

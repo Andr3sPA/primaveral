@@ -274,6 +274,23 @@ test("public order tracking supports guest lookup and update emails link directl
   assert.match(webhook, /sendOrderPaymentNotification/);
 });
 
+test("account and guest order views offer WhatsApp support without changing order state", async () => {
+  const [orders, tracking, socialLinks] = await Promise.all([
+    readSource("src/components/MyOrders.tsx"),
+    readSource("src/components/GuestOrderTracking.tsx"),
+    readSource("src/lib/social-links.ts"),
+  ]);
+
+  for (const source of [orders, tracking]) {
+    assert.match(source, /Contactar a un asesor por WhatsApp/);
+    assert.match(source, /createOrderSupportWhatsAppUrl\(\{[\s\S]*orderId:/);
+    assert.match(source, /target="_blank"[\s\S]*rel="noreferrer"/);
+    assert.match(source, /min-h-12 w-full text-base sm:w-auto/);
+  }
+  assert.match(socialLinks, /createOrderSupportWhatsAppUrl/);
+  assert.match(socialLinks, /WHATSAPP_CHAT_URL/);
+});
+
 test("the shared footer provides the supplied business contacts and social links", async () => {
   const [footer, layout, socialLinks, details] = await Promise.all([
     readSource("src/components/site-footer.tsx"),

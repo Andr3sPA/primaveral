@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatCOP } from "@/lib/format-currency";
+import { getOrderStatusLabel } from "@/lib/order-status";
+import { createOrderSupportWhatsAppUrl } from "@/lib/social-links";
 import { api } from "@/trpc/react";
 
 export function MyOrders() {
@@ -174,6 +176,29 @@ export function MyOrders() {
                         </span>
                       )}
                   </p>
+                  <Button
+                    asChild
+                    size="lg"
+                    variant="outline"
+                    className="mt-4 min-h-12 w-full text-base sm:w-auto"
+                  >
+                    <a
+                      href={createOrderSupportWhatsAppUrl({
+                        orderId: order.id,
+                        createdAt: order.createdAt,
+                        status: getOrderStatusLabel(order.status),
+                        items: order.orderItems.map((item) => ({
+                          name: item.menuItem.name,
+                          quantity: item.quantity,
+                        })),
+                        total: formatCOP(order.total),
+                      })}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Contactar a un asesor por WhatsApp
+                    </a>
+                  </Button>
                 </CardContent>
               </Card>
             </li>
