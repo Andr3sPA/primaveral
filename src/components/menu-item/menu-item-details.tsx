@@ -91,7 +91,7 @@ function MenuItemDetails({
   };
 
   return (
-    <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-10 lg:py-14">
+    <main className="mx-auto w-full max-w-7xl min-w-0 px-4 py-8 sm:px-6 lg:px-10 lg:py-14">
       <div className="text-muted-foreground mb-8 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
         <button onClick={() => router.back()} className="hover:text-foreground">
           Colección
@@ -101,8 +101,8 @@ function MenuItemDetails({
         <span>/</span>
         <span className="text-foreground min-w-0 break-words">{title}</span>
       </div>
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] lg:gap-14">
-        <div className="relative">
+      <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:gap-14">
+        <div className="relative min-w-0">
           <div className="border-primary/40 absolute -top-5 -left-5 hidden h-24 w-24 rounded-full border border-dashed lg:block" />
           <div className="bg-secondary relative overflow-hidden rounded-[2rem] p-3 sm:p-5">
             <div className="stitch-border overflow-hidden rounded-[1.5rem] bg-[#d8c6b5]">
@@ -116,7 +116,7 @@ function MenuItemDetails({
           </div>
           {productImages.length > 1 && (
             <div
-              className="mt-3 flex gap-3 overflow-x-auto pb-2"
+              className="mt-3 flex flex-wrap gap-3 pb-2"
               role="group"
               aria-label="Fotos del producto"
             >
@@ -152,8 +152,8 @@ function MenuItemDetails({
           </div>
         </div>
 
-        <Card className="border-primary/15 bg-card/85 rounded-[1.75rem] shadow-none">
-          <CardContent className="p-6 sm:p-9">
+        <Card className="border-primary/15 bg-card/85 min-w-0 rounded-[1.75rem] shadow-none">
+          <CardContent className="p-4 sm:p-6 lg:p-9">
             <div className="flex min-w-0 items-start justify-between gap-4 sm:gap-5">
               <div className="min-w-0">
                 <Badge
@@ -279,7 +279,7 @@ function MenuItemDetails({
                   <Button
                     asChild
                     size="lg"
-                    className="h-12 w-full rounded-full bg-[#075e54] text-base text-white hover:bg-[#064e46]"
+                    className="h-12 w-full min-w-0 rounded-full bg-[#075e54] px-3 text-center text-base leading-5 whitespace-normal text-white hover:bg-[#064e46]"
                   >
                     <a
                       href={WHATSAPP_CHAT_URL}

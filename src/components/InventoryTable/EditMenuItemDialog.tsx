@@ -107,7 +107,7 @@ export default function EditMenuItemDialog({
           </DropdownMenuItem>
         )}
       </DialogTrigger>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto overscroll-contain sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Editar Elemento del Menú</DialogTitle>
           <DialogDescription>
