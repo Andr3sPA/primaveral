@@ -79,6 +79,7 @@ model MenuItem {
   sizes                            String[]             @default([])
   colors                           String[]             @default([])
   stock                            Int                  @default(0)
+  weightGrams                       Int                  @default(0)
   featured                         Boolean              @default(false)
   fulfillmentType                  FulfillmentType      @default(READY_TO_SHIP)
   leadTimeDays                     Int                  @default(0)
@@ -170,12 +171,36 @@ model Order {
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
   total         Float
+  subtotal      Float       @default(0)
+  shippingCost Float       @default(0)
+  shippingCarrier String?
+  shippingBaseCost Float   @default(0)
+  shippingMarginPercent Int @default(20)
+  shippingWeightGrams Int   @default(0)
+  actualShippingCost Float?
+  actualShippingWeightGrams Int?
   phone         String?
   address       String
   municipality  String?
   department    String?
   orderItems    OrderItem[]
   payment       Payment?
+}
+
+model ShippingRate {
+  id                     String   @id @default(cuid())
+  packageWeightGrams     Int      @default(0)
+  destinationMunicipality String
+  destinationDepartment  String
+  minWeightGrams         Int
+  maxWeightGrams         Int
+  cost                   Int
+  marginPercent          Int      @default(20)
+  active                 Boolean  @default(true)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  @@index([active, destinationDepartment, destinationMunicipality])
 }
 
 // Estado de una orden

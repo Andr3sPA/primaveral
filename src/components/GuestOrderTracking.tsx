@@ -315,13 +315,29 @@ export function GuestOrderTracking({ token }: { token: string }) {
                   </li>
                 ))}
               </ul>
-              <p className="border-store-border text-store-ink border-t pt-4 text-right text-xl font-semibold">
-                Total de productos:{" "}
-                <span className="store-price">{formatCOP(order.total)}</span>
-              </p>
+              <div className="border-store-border text-store-ink space-y-1 border-t pt-4 text-right">
+                <p className="text-base">
+                  Productos:{" "}
+                  <span className="store-price">
+                    {formatCOP(order.subtotal)}
+                  </span>
+                </p>
+                <p className="text-base">
+                  Envío estimado{order.shippingCarrier
+                    ? ` (${order.shippingCarrier})`
+                    : ""}
+                  :{" "}
+                  <span className="store-price">
+                    {formatCOP(order.shippingCost)}
+                  </span>
+                </p>
+                <p className="text-xl font-semibold">
+                  Total:{" "}
+                  <span className="store-price">{formatCOP(order.total)}</span>
+                </p>
+              </div>
               <p className="text-store-muted mt-2 text-base leading-7">
-                El costo de envío, si aplica, se confirma antes de despachar. Te
-                enviaremos un correo cuando cambie el estado del pedido.
+                Te enviaremos un correo cuando cambie el estado del pedido.
               </p>
             </section>
             <Button

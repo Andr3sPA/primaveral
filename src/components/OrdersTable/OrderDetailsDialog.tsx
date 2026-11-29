@@ -28,6 +28,7 @@ import {
   getOrderStatusLabel,
 } from "@/lib/order-status";
 import { formatCOP } from "@/lib/format-currency";
+import { Input } from "@/components/ui/input";
 
 // Componente para mostrar el diálogo con los detalles de un pedido y permitir actualizar su estado
 export default function OrderDetailsDialog({ orderId }: { orderId: string }) {
@@ -36,6 +37,9 @@ export default function OrderDetailsDialog({ orderId }: { orderId: string }) {
   const [selectedStatus, setSelectedStatus] = React.useState<OrderStatus | "">(
     "",
   );
+  const [actualShippingCost, setActualShippingCost] = React.useState("");
+  const [actualShippingWeightGrams, setActualShippingWeightGrams] =
+    React.useState("");
   const utils = api.useUtils();
 
   const { data: orderDetails, isLoading } = api.order.getOrderDetails.useQuery(
@@ -62,10 +66,27 @@ export default function OrderDetailsDialog({ orderId }: { orderId: string }) {
       },
       onError: (error) => toast.error(error.message),
     });
+  const { mutate: recordActualShipping, isPending: isRecordingActualShipping } =
+    api.order.recordActualShipping.useMutation({
+      onSuccess: () => {
+        toast.success(
+          "Costo real registrado. Ajusta la tarifa desde Administración > Envíos para próximas cotizaciones.",
+        );
+        void utils.order.getOrders.invalidate();
+        void utils.order.getOrderDetails.invalidate(orderId);
+      },
+      onError: (error) => toast.error(error.message),
+    });
 
   React.useEffect(() => {
     if (orderDetails) {
       setSelectedStatus(orderDetails.status);
+      setActualShippingCost(
+        orderDetails.actualShippingCost?.toString() ?? "",
+      );
+      setActualShippingWeightGrams(
+        orderDetails.actualShippingWeightGrams?.toString() ?? "",
+      );
     }
   }, [orderDetails]);
 
@@ -168,9 +189,38 @@ export default function OrderDetailsDialog({ orderId }: { orderId: string }) {
             <Separator />
             <div className="grid min-w-0 gap-6">
               <div>
-                <p className="text-lg font-semibold">
-                  Total: {formatCOP(orderDetails.total)}
-                </p>
+                <div className="space-y-1 text-base">
+                  <p>Productos: {formatCOP(orderDetails.subtotal)}</p>
+                  <p>
+                    Envío estimado
+                    {orderDetails.shippingCarrier
+                      ? ` (${orderDetails.shippingCarrier})`
+                      : ""}
+                    : {formatCOP(orderDetails.shippingCost)}
+                  </p>
+                  <p className="text-lg font-semibold">
+                    Total: {formatCOP(orderDetails.total)}
+                  </p>
+                  <p className="text-muted-foreground text-sm">
+                    Estimado: {orderDetails.shippingWeightGrams} g, tarifa base{" "}
+                    {formatCOP(orderDetails.shippingBaseCost)} + margen{" "}
+                    {orderDetails.shippingMarginPercent}%.
+                  </p>
+                  {orderDetails.actualShippingCost !== null && (
+                    <p className="text-sm">
+                      Costo real registrado:{" "}
+                      {formatCOP(orderDetails.actualShippingCost)} · Diferencia
+                      frente al estimado:{" "}
+                      {formatCOP(
+                        orderDetails.actualShippingCost -
+                          orderDetails.shippingCost,
+                      )}{" "}
+                      · Peso real:{" "}
+                      {orderDetails.actualShippingWeightGrams ?? "No indicado"}{" "}
+                      g (estimado: {orderDetails.shippingWeightGrams} g)
+                    </p>
+                  )}
+                </div>
                 <p className="text-base">
                   {paymentLabels.status} · {paymentLabels.method}
                 </p>
@@ -182,6 +232,81 @@ export default function OrderDetailsDialog({ orderId }: { orderId: string }) {
                   })}
                 </p>
               </div>
+              <form
+                className="space-y-3 rounded-lg border p-4"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const cost = Number(actualShippingCost);
+                  const weight = Number(actualShippingWeightGrams);
+                  if (
+                    !Number.isSafeInteger(cost) ||
+                    cost < 0 ||
+                    !Number.isSafeInteger(weight) ||
+                    weight < 0
+                  ) {
+                    toast.error(
+                      "Ingresa valores enteros válidos para costo y peso real.",
+                    );
+                    return;
+                  }
+                  recordActualShipping({
+                    orderId,
+                    actualShippingCost: cost,
+                    actualShippingWeightGrams: weight,
+                  });
+                }}
+              >
+                <h3 className="font-semibold">
+                  Registrar costo real de Inter Rapidísimo
+                </h3>
+                <p className="text-muted-foreground text-sm leading-6">
+                  Después de recibir la factura de envío, registra lo cobrado y
+                  el peso facturado. Usa la diferencia para ajustar la tarifa
+                  base, el peso estimado o el margen en Administración &gt;
+                  Envíos.
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="space-y-1 text-sm">
+                    <span>Costo real (COP)</span>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100000000}
+                      step={1}
+                      value={actualShippingCost}
+                      onChange={(event) =>
+                        setActualShippingCost(event.target.value)
+                      }
+                      required
+                      className="min-h-11"
+                    />
+                  </label>
+                  <label className="space-y-1 text-sm">
+                    <span>Peso facturado (g)</span>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100000}
+                      step={1}
+                      value={actualShippingWeightGrams}
+                      onChange={(event) =>
+                        setActualShippingWeightGrams(event.target.value)
+                      }
+                      required
+                      className="min-h-11"
+                    />
+                  </label>
+                </div>
+                <Button
+                  type="submit"
+                  disabled={isRecordingActualShipping}
+                  className="min-h-11"
+                >
+                  {isRecordingActualShipping
+                    ? "Guardando..."
+                    : "Guardar costo real"}
+                </Button>
+              </form>
               <div className="space-y-2">
                 <p className="text-base">
                   Estado actual:{" "}

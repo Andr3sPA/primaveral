@@ -42,6 +42,9 @@ export default function EditMenuItemDialog({
   );
   const [currency, setCurrency] = React.useState(menuItem.currency);
   const [price, setPrice] = React.useState(menuItem.price.toString());
+  const [weightGrams, setWeightGrams] = React.useState(
+    menuItem.weightGrams.toString(),
+  );
   const [images, setImages] = React.useState(
     getProductImages(menuItem.image, menuItem.images),
   );
@@ -91,6 +94,7 @@ export default function EditMenuItemDialog({
       sizes: menuItem.sizes,
       colors: menuItem.colors,
       stock: menuItem.stock,
+      weightGrams: Number.parseInt(weightGrams, 10),
       featured: menuItem.featured,
       fulfillmentType,
       leadTimeDays: parseInt(leadTimeDays, 10),
@@ -153,6 +157,24 @@ export default function EditMenuItemDialog({
                 onChange={(e) => setCurrency(e.target.value)}
                 required
               />
+            </div>
+            <div>
+              <Label htmlFor="weightGrams">
+                Peso estimado por unidad (gramos)
+              </Label>
+              <Input
+                id="weightGrams"
+                type="number"
+                min={0}
+                max={100000}
+                step={1}
+                value={weightGrams}
+                onChange={(event) => setWeightGrams(event.target.value)}
+                required
+              />
+              <p className="text-muted-foreground mt-1 text-xs">
+                Estima el peso de una prenda; 0 impide cotizar su envío.
+              </p>
             </div>
           </div>
           <ProductImageManager

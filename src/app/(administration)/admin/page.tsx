@@ -9,6 +9,7 @@ import {
   PackagePlus,
   Share2,
   ShoppingBag,
+  Truck,
 } from "lucide-react";
 import { api } from "@/trpc/react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -47,6 +48,13 @@ export default function AdminPage() {
       title: "Redes sociales",
       description: "Publicación social manual y estados",
       value: "Facebook e Instagram",
+    },
+    {
+      href: "/admin/shipping",
+      icon: Truck,
+      title: "Envíos",
+      description: "Transportadoras y tarifas por destino y peso",
+      value: "Configurar tarifas reales",
     },
     {
       href: "/admin/watermark",

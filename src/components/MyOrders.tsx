@@ -150,9 +150,20 @@ export function MyOrders() {
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-4 border-t pt-4 text-right text-lg font-semibold tabular-nums">
-                    Total de productos: {formatCOP(order.total)}
-                  </p>
+                  <div className="mt-4 space-y-1 border-t pt-4 text-right tabular-nums">
+                    <p className="text-sm">
+                      Productos: {formatCOP(order.subtotal)}
+                    </p>
+                    <p className="text-sm">
+                      Envío estimado{order.shippingCarrier
+                        ? ` (${order.shippingCarrier})`
+                        : ""}
+                      : {formatCOP(order.shippingCost)}
+                    </p>
+                    <p className="text-lg font-semibold">
+                      Total: {formatCOP(order.total)}
+                    </p>
+                  </div>
                   <p className="text-store-muted mt-2 text-base">
                     Pago:{" "}
                     {order.payment?.method === "cash"
