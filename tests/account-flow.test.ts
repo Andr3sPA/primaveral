@@ -17,6 +17,19 @@ process.env.AUTH_SECRET = "test-only-secret";
 process.env.API_KEY_BREVO = "test-only-api-key";
 process.env.BREVO_SENDER_EMAIL = "sender@example.test";
 process.env.APP_URL = "http://localhost:3000";
+process.env.WOMPI_LLAVE_PUBLICA = "pub_test_example";
+process.env.WOMPI_LLAVE_PRIVADA = "prv_test_example";
+process.env.WOMPI_EVENTOS = "test_events_example";
+process.env.WOMPI_INTEGRIDAD = "test_integrity_example";
+process.env.WOMPI_REDIRECT_URL =
+  "https://preview.example.test/checkout/resultado";
+process.env.VERCEL_ENV = "preview";
+process.env.WOMPI_LIVE_PAYMENTS_ENABLED = "false";
+
+const testShipping = {
+  shippingRateId: "c000000000000000000000000",
+  quotedShippingCost: 2,
+};
 
 const { createCaller } = await import("../src/server/api/root");
 const { createOrderInputSchema } = await import(
@@ -38,7 +51,10 @@ type TestUser = {
 };
 
 function createMemoryDatabase(
-  options: { userAddressColumnsPresent?: boolean } = {},
+  options: {
+    userAddressColumnsPresent?: boolean;
+    paymentStatus?: string;
+  } = {},
 ) {
   const userAddressColumnsPresent = options.userAddressColumnsPresent ?? true;
   const users = new Map<string, TestUser>();
@@ -54,6 +70,7 @@ function createMemoryDatabase(
     image: string;
     currency: string;
     price: number;
+    weightGrams: number;
     stock: number;
     available: boolean;
     fulfillmentType: "READY_TO_SHIP" | "SOURCED_TO_ORDER";
@@ -68,6 +85,7 @@ function createMemoryDatabase(
         image: "https://res.cloudinary.com/demo/image/upload/sample.jpg",
         currency: "$",
         price: 25,
+        weightGrams: 500,
         stock: 5,
         available: true,
         fulfillmentType: "READY_TO_SHIP",
@@ -292,6 +310,29 @@ function createMemoryDatabase(
         return { count: 1 };
       },
     },
+    shippingRate: {
+      findUnique: async ({ where }: { where: { id: string } }) =>
+        where.id === testShipping.shippingRateId
+          ? {
+              id: testShipping.shippingRateId,
+              packageWeightGrams: 0,
+              destinationMunicipality: "Bogotá",
+              destinationDepartment: "Cundinamarca",
+              minWeightGrams: 1,
+              maxWeightGrams: 100000,
+              cost: 1,
+              marginPercent: 20,
+              active: true,
+            }
+          : null,
+    },
+    shippingSettings: {
+      findUnique: async () => ({
+        id: "primary",
+        defaultGarmentWeightGrams: 500,
+        marginPercent: 20,
+      }),
+    },
     order: {
       create: async ({
         data,
@@ -309,11 +350,20 @@ function createMemoryDatabase(
             leadTimeDays: number;
           }>;
         };
+        const paymentCreate = (
+          data.payment as { create: Record<string, unknown> } | undefined
+        )?.create;
         const order = {
           id: `c${String(orders.length + 1).padStart(24, "0")}`,
           status: "PENDING",
           createdAt: new Date(),
           ...data,
+          payment: paymentCreate
+            ? {
+                ...paymentCreate,
+                status: options.paymentStatus ?? paymentCreate.status,
+              }
+            : null,
           orderItems: orderItems.create.map((item) => ({
             id: `${orders.length + 1}-${item.menuItemId}`,
             quantity: item.quantity,
@@ -801,11 +851,11 @@ test("the complete account and checkout flow works with an in-memory database an
     );
 
     const orderInput = {
+      ...testShipping,
       items: [{ productId: "c123456789012345678901234", quantity: 1 }],
       address: "Calle 10 # 20-30",
       municipality: "Bogotá",
       department: "Cundinamarca",
-      paymentMethod: "cash" as const,
     };
     const sourcedProduct = products.get("c123456789012345678901234")!;
     sourcedProduct.fulfillmentType = "SOURCED_TO_ORDER";
@@ -822,6 +872,11 @@ test("the complete account and checkout flow works with an in-memory database an
     });
     assert.equal(guestOrder.guestEmail, "guest@example.test");
     assert.equal(guestOrder.userId, undefined);
+    assert.equal(guestOrder.paymentMethod, "WOMPI_SANDBOX");
+    assert.equal(guestOrder.shippingCost, testShipping.quotedShippingCost);
+    assert.equal(guestOrder.total, 27);
+    assert.equal(guestOrder.wompiCheckout?.amountInCents, 2700);
+    assert.equal("shippingWeightGrams" in guestOrder, false);
     const guestOrderItems = orders[0]?.orderItems as
       | Array<{
           fulfillmentType: string;
@@ -971,7 +1026,7 @@ test("guest tracking stays private until email verification associates the order
       municipality: "Bogotá",
       department: "Cundinamarca",
       email: "  Customer@Example.test ",
-      paymentMethod: "cash",
+      ...testShipping,
     });
     assert.equal(guestOrder.guestEmail, "customer@example.test");
     const token = new URL(
@@ -1025,7 +1080,9 @@ test("guest tracking stays private until email verification associates the order
 });
 
 test("order status emails go to the customer only after a real status change", async () => {
-  const { database, users, orders } = createMemoryDatabase();
+  const { database, users, orders } = createMemoryDatabase({
+    paymentStatus: "PAID",
+  });
   const emails: Array<{
     subject: string;
     textContent: string;
@@ -1070,7 +1127,7 @@ test("order status emails go to the customer only after a real status change", a
       municipality: "Bogotá",
       department: "Cundinamarca",
       email: "cliente@example.test",
-      paymentMethod: "cash",
+      ...testShipping,
     });
     const adminCaller = createCaller(createContext(database, admin));
     await adminCaller.order.updateOrderStatus({
@@ -1126,7 +1183,7 @@ test("order status emails go to the customer only after a real status change", a
       address: "Calle 10 # 20-30",
       municipality: "Bogotá",
       department: "Cundinamarca",
-      paymentMethod: "cash",
+      ...testShipping,
     });
     await adminCaller.order.updateOrderStatus({
       orderId: registeredOrder.id,
@@ -1178,7 +1235,7 @@ test("a failed order notification does not fail or roll back the saved order", a
       municipality: "Bogotá",
       department: "Cundinamarca",
       email: "cliente@example.test",
-      paymentMethod: "cash",
+      ...testShipping,
     });
 
     assert.match(order.id, /^c\d{24}$/);
@@ -1193,8 +1250,9 @@ test("a failed order notification does not fail or roll back the saved order", a
   }
 });
 
-test("checkout only accepts the payment method that is actually available", () => {
+test("order input does not accept client-selected payment methods", () => {
   const order = {
+    ...testShipping,
     items: [{ productId: "c123456789012345678901234", quantity: 1 }],
     address: "Calle 10 # 20-30",
     municipality: "Bogotá",
@@ -1206,7 +1264,7 @@ test("checkout only accepts the payment method that is actually available", () =
       ...order,
       paymentMethod: "cash",
     }).success,
-    true,
+    false,
   );
   assert.equal(
     createOrderInputSchema.safeParse({
@@ -1215,6 +1273,7 @@ test("checkout only accepts the payment method that is actually available", () =
     }).success,
     false,
   );
+  assert.equal(createOrderInputSchema.safeParse(order).success, true);
 });
 
 test("product names preserve Spanish accents and ñ through API validation", () => {

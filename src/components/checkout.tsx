@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, LockKeyhole, Minus, Plus, WalletCards } from "lucide-react";
+import { Loader2, LockKeyhole, Minus, Plus } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -38,7 +38,6 @@ const schema = z.object({
   department: z.string().trim().min(2, "Indica el departamento").max(100),
   phone: z.string().trim().max(30).optional(),
   confirmLivePayment: z.boolean(),
-  paymentMethod: z.enum(["cash", "wompi"]),
 });
 
 type CheckoutValues = z.infer<typeof schema>;
@@ -66,7 +65,6 @@ export function Checkout() {
       department: "",
       phone: "",
       confirmLivePayment: false,
-      paymentMethod: "cash",
     },
   });
   const profileQuery = api.user.getProfile.useQuery(undefined, {
@@ -104,7 +102,6 @@ export function Checkout() {
           (option) => option.id === selectedShippingRateId,
         )
       : undefined;
-  const paymentMethod = form.watch("paymentMethod");
   const profile = profileQuery.data;
   const hasSavedAddress = Boolean(
     profile?.address && profile.municipality && profile.department,
@@ -136,7 +133,6 @@ export function Checkout() {
       department: profile.department ?? "",
       phone: profile.phone ?? "",
       confirmLivePayment: false,
-      paymentMethod: "cash",
     });
     setAddressMode(hasSavedAddress ? "saved" : "new");
     setSaveNewAddress(false);
@@ -160,6 +156,9 @@ export function Checkout() {
 
   const onSubmit = (values: CheckoutValues) => {
     if (
+      wompiAvailability.isLoading ||
+      wompiAvailability.isError ||
+      !wompiAvailability.data?.available ||
       shippingQuote.isFetching ||
       shippingQuote.isError ||
       !shippingQuote.data?.available ||
@@ -171,7 +170,6 @@ export function Checkout() {
       return;
     }
     if (
-      values.paymentMethod === "wompi" &&
       wompiAvailability.data?.available &&
       wompiAvailability.data.mode === "production" &&
       !values.confirmLivePayment
@@ -212,7 +210,6 @@ export function Checkout() {
           : undefined,
       saveAddress: isAuthenticated && addressMode === "new" && saveNewAddress,
       confirmLivePayment: values.confirmLivePayment,
-      paymentMethod: values.paymentMethod,
       shippingRateId: selectedShippingRateId,
       quotedShippingCost: selectedShippingOption.shippingCost,
     });
@@ -256,7 +253,7 @@ export function Checkout() {
             </span>
           </p>
           <p className="flex justify-between gap-4 text-sm">
-            <span>Envío estimado ({confirmedOrder.shippingCarrier})</span>
+            <span>Envío</span>
             <span className="store-price">
               {formatCOP(confirmedOrder.shippingCost)}
             </span>
@@ -536,117 +533,64 @@ export function Checkout() {
                     Guardar esta dirección en mi perfil
                   </label>
                 )}
-                <FormField
-                  control={form.control}
-                  name="paymentMethod"
-                  render={({ field }) => (
-                    <FormItem className="rounded-xl border border-[#d9c9df] bg-[#fbf6fa] p-4">
-                      <FormLabel className="text-base font-semibold text-[#35203f]">
-                        Forma de pago
-                      </FormLabel>
-                      <FormControl>
-                        <RadioGroup
-                          value={field.value}
-                          onValueChange={field.onChange}
-                          className="mt-3 grid gap-3"
-                        >
-                          <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border border-[#d9c9df] bg-white p-3">
-                            <RadioGroupItem value="cash" />
-                            <WalletCards
-                              className="h-5 w-5 shrink-0 text-[#684281]"
-                              aria-hidden="true"
-                            />
-                            <span className="text-base font-medium">
-                              Pago al recibir el pedido (contraentrega)
-                            </span>
-                          </label>
-                          <label
-                            className={`flex min-h-12 items-center gap-3 rounded-lg border border-[#d9c9df] bg-white p-3 ${
-                              wompiAvailability.data?.available
-                                ? "cursor-pointer"
-                                : "cursor-not-allowed opacity-60"
-                            }`}
-                          >
-                            <RadioGroupItem
-                              value="wompi"
-                              disabled={
-                                wompiAvailability.isLoading ||
-                                wompiAvailability.isError ||
-                                !wompiAvailability.data?.available
-                              }
-                            />
-                            <span className="text-base font-medium">
-                              {wompiAvailability.data?.available
-                                ? wompiAvailability.data.mode === "production"
-                                  ? "Tarjeta o PSE con Wompi Producción"
-                                  : "Tarjeta o PSE con Wompi Sandbox (pruebas)"
-                                : "Tarjeta o PSE con Wompi"}
-                            </span>
-                          </label>
-                        </RadioGroup>
-                      </FormControl>
-                      {wompiAvailability.data?.available &&
-                        wompiAvailability.data.mode === "production" && (
-                          <p className="rounded-lg bg-amber-50 p-3 text-base leading-6 text-amber-950">
-                            Si eliges Wompi, el pago se hará con dinero real.
-                          </p>
-                        )}
-                      {paymentMethod === "wompi" &&
-                        wompiAvailability.data?.available &&
-                        wompiAvailability.data.mode === "production" && (
-                          <label className="flex items-start gap-3 text-base leading-6 text-[#35203f]">
-                            <input
-                              type="checkbox"
-                              {...form.register("confirmLivePayment")}
-                              className="mt-1 h-4 w-4 shrink-0 rounded border-stone-300"
-                            />
-                            Confirmo que este pago es real y autorizo el cobro
-                            del monto mostrado.
-                          </label>
-                        )}
-                      {form.formState.errors.confirmLivePayment && (
-                        <p role="alert" className="text-sm text-red-700">
-                          {form.formState.errors.confirmLivePayment.message}
-                        </p>
-                      )}
-                      {wompiAvailability.isLoading && (
-                        <p
-                          role="status"
-                          className="text-store-muted text-base leading-6"
-                        >
-                          Consultando si el pago con tarjeta está disponible...
-                        </p>
-                      )}
-                      {wompiAvailability.data &&
-                        !wompiAvailability.data.available && (
-                          <p className="text-base leading-6 text-[#514060]">
-                            El pago en línea no está disponible en este momento.
-                            Puedes elegir «Pago al recibir el pedido».
-                          </p>
-                        )}
-                      {wompiAvailability.error && (
-                        <div className="space-y-3">
-                          <p role="alert" className="text-base text-red-700">
-                            No pudimos comprobar el pago en línea. Puedes elegir
-                            «Pago al recibir el pedido» o volver a intentarlo.
-                          </p>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className="min-h-11 text-base whitespace-normal"
-                            disabled={wompiAvailability.isFetching}
-                            onClick={() => void wompiAvailability.refetch()}
-                          >
-                            {wompiAvailability.isFetching
-                              ? "Comprobando pago en línea..."
-                              : "Volver a comprobar el pago en línea"}
-                          </Button>
-                        </div>
-                      )}
-                      <FormMessage />
-                    </FormItem>
+                <section className="space-y-3 rounded-xl border border-[#d9c9df] bg-[#fbf6fa] p-4">
+                  <h2 className="text-base font-semibold text-[#35203f]">
+                    Pago en línea
+                  </h2>
+                  {wompiAvailability.data?.available ? (
+                    <p className="text-base leading-6 text-[#514060]">
+                      {wompiAvailability.data.mode === "production"
+                        ? "Tarjeta o PSE con Wompi. El pago se realizará con dinero real."
+                        : "Tarjeta o PSE con Wompi Sandbox (pruebas)."}
+                    </p>
+                  ) : (
+                    <p className="text-base leading-6 text-[#514060]">
+                      El pago en línea no está disponible temporalmente. No es
+                      posible confirmar el pedido hasta restablecerlo.
+                    </p>
                   )}
-                />
+                  {wompiAvailability.data?.available &&
+                    wompiAvailability.data.mode === "production" && (
+                      <label className="flex items-start gap-3 text-base leading-6 text-[#35203f]">
+                        <input
+                          type="checkbox"
+                          {...form.register("confirmLivePayment")}
+                          className="mt-1 h-4 w-4 shrink-0 rounded border-stone-300"
+                        />
+                        Confirmo que este pago es real y autorizo el cobro del
+                        monto mostrado.
+                      </label>
+                    )}
+                  {form.formState.errors.confirmLivePayment && (
+                    <p role="alert" className="text-sm text-red-700">
+                      {form.formState.errors.confirmLivePayment.message}
+                    </p>
+                  )}
+                  {wompiAvailability.isLoading && (
+                    <p role="status" className="text-store-muted text-base">
+                      Consultando disponibilidad del pago en línea...
+                    </p>
+                  )}
+                  {wompiAvailability.error && (
+                    <div className="space-y-3">
+                      <p role="alert" className="text-base text-red-700">
+                        No pudimos comprobar el pago en línea. Inténtalo de
+                        nuevo antes de confirmar.
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="min-h-11 text-base whitespace-normal"
+                        disabled={wompiAvailability.isFetching}
+                        onClick={() => void wompiAvailability.refetch()}
+                      >
+                        {wompiAvailability.isFetching
+                          ? "Comprobando pago en línea..."
+                          : "Volver a comprobar el pago en línea"}
+                      </Button>
+                    </div>
+                  )}
+                </section>
                 {profileQuery.error && (
                   <p
                     role="alert"
@@ -697,17 +641,13 @@ export function Checkout() {
                   ) : shippingQuote.data && !shippingQuote.data.available ? (
                     <p role="status" className="text-sm leading-6 text-[#514060]">
                       {shippingQuote.data.reason === "weight_not_configured"
-                        ? "El envío no está disponible hasta que se configure el peso real de cada producto."
+                        ? "No pudimos calcular el peso de las prendas del pedido."
                         : "El envío no está disponible para esta dirección y peso hasta que se configure una tarifa real."}
                     </p>
                   ) : shippingQuote.data?.available ? (
                     <fieldset className="space-y-2">
                       <legend className="text-sm text-[#514060]">
-                        Peso estimado del paquete:{" "}
-                        {shippingQuote.data.options.find(
-                          (option) => option.id === selectedShippingRateId,
-                        )?.shippingWeightGrams ?? "—"}{" "}
-                        g (prendas + empaque)
+                        Selecciona la opción de envío
                       </legend>
                       {shippingQuote.data.options.map((option) => (
                         <label
@@ -725,11 +665,7 @@ export function Checkout() {
                             className="mt-1 size-4"
                           />
                           <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3 gap-y-1 text-sm">
-                            <span className="font-medium">
-                              {option.carrier} · origen:{" "}
-                              {option.originMunicipality},{" "}
-                              {option.originDepartment}
-                            </span>
+                            <span className="font-medium">Envío estimado</span>
                             <span className="store-price">
                               {formatCOP(option.shippingCost)} estimado
                             </span>
@@ -780,7 +716,10 @@ export function Checkout() {
                     shippingQuote.isFetching ||
                     shippingQuote.isError ||
                     !shippingQuote.data?.available ||
-                    !selectedShippingRateId
+                    !selectedShippingRateId ||
+                    wompiAvailability.isLoading ||
+                    wompiAvailability.isError ||
+                    !wompiAvailability.data?.available
                   }
                   className="min-h-12 w-full rounded-full bg-[#48235c] px-4 py-3 text-base font-semibold whitespace-normal text-white hover:bg-[#382047]"
                 >
@@ -792,10 +731,8 @@ export function Checkout() {
                       />
                       Guardando pedido...
                     </>
-                  ) : paymentMethod === "wompi" ? (
-                    "Preparar pedido y continuar al pago"
                   ) : (
-                    "Confirmar pedido contraentrega"
+                    "Preparar pedido y continuar al pago"
                   )}
                 </Button>
               </form>

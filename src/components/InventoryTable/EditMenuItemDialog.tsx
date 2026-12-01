@@ -173,7 +173,8 @@ export default function EditMenuItemDialog({
                 required
               />
               <p className="text-muted-foreground mt-1 text-xs">
-                Estima el peso de una prenda; 0 impide cotizar su envío.
+                Si no se conoce, se usa el peso predeterminado de la
+                configuración de envíos.
               </p>
             </div>
           </div>

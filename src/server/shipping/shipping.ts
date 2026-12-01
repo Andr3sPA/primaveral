@@ -10,6 +10,16 @@ export type ShippingRate = {
   active: boolean;
 };
 
+export type ShippingSettings = {
+  defaultGarmentWeightGrams: number;
+  marginPercent: number;
+};
+
+export const DEFAULT_SHIPPING_SETTINGS: ShippingSettings = {
+  defaultGarmentWeightGrams: 500,
+  marginPercent: 20,
+};
+
 export type ShippingLine = {
   productId: string;
   quantity: number;
@@ -54,21 +64,27 @@ export function quoteShipping({
   rates,
   municipality,
   department,
+  settings,
 }: {
   lines: ShippingLine[];
   products: ProductWeight[];
   rates: ShippingRate[];
   municipality: string;
   department: string;
+  settings: ShippingSettings;
 }): ShippingQuote {
   const productsById = new Map(products.map((product) => [product.id, product]));
   let productWeightGrams = 0;
   for (const line of lines) {
     const product = productsById.get(line.productId);
-    if (!product || product.weightGrams <= 0) {
+    if (!product) {
       return { available: false, reason: "weight_not_configured" };
     }
-    productWeightGrams += product.weightGrams * line.quantity;
+    const weightGrams =
+      product.weightGrams > 0
+        ? product.weightGrams
+        : settings.defaultGarmentWeightGrams;
+    productWeightGrams += weightGrams * line.quantity;
   }
 
   if (!Number.isSafeInteger(productWeightGrams) || productWeightGrams <= 0) {
@@ -90,7 +106,7 @@ export function quoteShipping({
     )
     .map((rate) => {
       const shippingCost = Math.ceil(
-        rate.cost * (1 + rate.marginPercent / 100),
+        rate.cost * (1 + settings.marginPercent / 100),
       );
       return {
         id: rate.id,
@@ -100,7 +116,7 @@ export function quoteShipping({
         packageWeightGrams: rate.packageWeightGrams,
         shippingWeightGrams: productWeightGrams + rate.packageWeightGrams,
         shippingBaseCost: rate.cost,
-        shippingMarginPercent: rate.marginPercent,
+        shippingMarginPercent: settings.marginPercent,
         shippingCost,
       };
     })

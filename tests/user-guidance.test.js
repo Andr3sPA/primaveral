@@ -79,12 +79,19 @@ test("registration fields have visible labels and readable password guidance", a
   assert.match(source, /<p role="alert"[\s\S]*\{register\.error\.message\}/);
 });
 
-test("checkout offers cash and enables Wompi only for configured Sandbox", async () => {
+test("checkout requires online payment and does not expose package weight", async () => {
   const source = await readSource("src/components/checkout.tsx");
+  const shipping = await readSource("src/server/api/routers/shipping.ts");
 
-  assert.match(source, /paymentMethod: z\.enum\(\["cash", "wompi"\]\)/);
-  assert.match(source, /Pago al recibir el pedido/);
+  assert.doesNotMatch(source, /contraentrega|Pago al recibir/);
   assert.match(source, /Tarjeta o PSE con Wompi Sandbox/);
+  assert.match(source, /!wompiAvailability\.data\?\.available/);
+  assert.doesNotMatch(source, /shippingWeightGrams|Peso estimado del paquete/);
+  assert.match(source, /<span>Envío estimado<\/span>/);
+  assert.match(source, /subtotal \+ selectedShippingOption\.shippingCost/);
+  assert.match(source, /min-h-12 w-full/);
+  assert.match(source, /sm:flex-row/);
+  assert.doesNotMatch(shipping, /shippingWeightGrams,/);
   assert.match(source, /getWompiAvailability/);
   assert.match(source, /Confirmo que este pago es real/);
   assert.doesNotMatch(source, /Tarjeta \(próximamente\)/);

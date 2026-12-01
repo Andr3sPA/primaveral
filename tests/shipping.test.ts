@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { amountInWompiCents } from "../src/server/payments/wompi";
-import { quoteShipping, type ShippingRate } from "../src/server/shipping/shipping";
+import {
+  DEFAULT_SHIPPING_SETTINGS,
+  quoteShipping,
+  type ShippingRate,
+} from "../src/server/shipping/shipping";
 
 const rates: ShippingRate[] = [
   {
@@ -52,6 +56,7 @@ test("shipping quote uses synthetic weights, destination and tariff ranges", () 
     rates,
     municipality: "Bogota",
     department: "CUNDINAMARCA",
+    settings: DEFAULT_SHIPPING_SETTINGS,
   });
 
   assert.deepEqual(quote, {
@@ -76,20 +81,21 @@ test("shipping quote uses synthetic weights, destination and tariff ranges", () 
         packageWeightGrams: 0,
         shippingWeightGrams: 1000,
         shippingBaseCost: 12000,
-        shippingMarginPercent: 10,
-        shippingCost: 13200,
+        shippingMarginPercent: 20,
+        shippingCost: 14400,
       },
     ],
   });
 });
 
-test("shipping quote never invents a charge when weight or a real rate is missing", () => {
+test("shipping quote uses the default garment weight and requires a real rate", () => {
   const missingWeight = quoteShipping({
     lines: [{ productId: "blouse", quantity: 1 }],
-    products: [{ id: "blouse", weightGrams: 0 }],
+    products: [],
     rates,
     municipality: "Bogotá",
     department: "Cundinamarca",
+    settings: DEFAULT_SHIPPING_SETTINGS,
   });
   const missingTariff = quoteShipping({
     lines: [{ productId: "blouse", quantity: 1 }],
@@ -97,6 +103,7 @@ test("shipping quote never invents a charge when weight or a real rate is missin
     rates: [],
     municipality: "Bogotá",
     department: "Cundinamarca",
+    settings: DEFAULT_SHIPPING_SETTINGS,
   });
 
   assert.deepEqual(missingWeight, {
@@ -113,6 +120,7 @@ test("checkout total and Wompi amount include the selected synthetic shipping fe
     rates,
     municipality: "Bogotá",
     department: "Cundinamarca",
+    settings: DEFAULT_SHIPPING_SETTINGS,
   });
   assert.equal(quote.available, true);
   if (!quote.available) return;
@@ -121,4 +129,30 @@ test("checkout total and Wompi amount include the selected synthetic shipping fe
   const total = subtotal + quote.options[0]!.shippingCost;
   assert.equal(total, 60800);
   assert.equal(amountInWompiCents(total), 6080000);
+});
+
+test("shipping quote applies general garment weight and safety margin", () => {
+  const quote = quoteShipping({
+    lines: [{ productId: "blouse", quantity: 2 }],
+    products: [{ id: "blouse", weightGrams: 0 }],
+    rates: [
+      {
+        ...rates[0]!,
+        packageWeightGrams: 200,
+        minWeightGrams: 1200,
+        maxWeightGrams: 1200,
+        cost: 10000,
+      },
+    ],
+    municipality: "Bogotá",
+    department: "Cundinamarca",
+    settings: {
+      defaultGarmentWeightGrams: 500,
+      marginPercent: 25,
+    },
+  });
+  assert.equal(quote.available, true);
+  if (!quote.available) return;
+  assert.equal(quote.options[0]?.shippingWeightGrams, 1200);
+  assert.equal(quote.options[0]?.shippingCost, 12500);
 });

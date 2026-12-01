@@ -10,7 +10,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 type ShippingRate = RouterOutputs["shipping"]["getRates"][number];
-type RateFields = Omit<ShippingRate, "id" | "createdAt" | "updatedAt">;
+type RateFields = Omit<
+  ShippingRate,
+  "id" | "createdAt" | "updatedAt" | "marginPercent"
+>;
 
 const emptyRate: RateFields = {
   destinationMunicipality: "",
@@ -19,7 +22,6 @@ const emptyRate: RateFields = {
   minWeightGrams: 1,
   maxWeightGrams: 1,
   cost: 0,
-  marginPercent: 20,
   active: true,
 };
 
@@ -31,9 +33,94 @@ function toFields(rate: ShippingRate): RateFields {
     minWeightGrams: rate.minWeightGrams,
     maxWeightGrams: rate.maxWeightGrams,
     cost: rate.cost,
-    marginPercent: rate.marginPercent,
     active: rate.active,
   };
+}
+
+function ShippingSettingsForm() {
+  const utils = api.useUtils();
+  const { data: settings, isLoading, error } = api.shipping.getSettings.useQuery();
+  const [defaultWeight, setDefaultWeight] = React.useState<string | null>(null);
+  const [margin, setMargin] = React.useState<string | null>(null);
+  const updateSettings = api.shipping.updateSettings.useMutation({
+    onSuccess: async () => {
+      toast.success("Configuración general de envíos guardada.");
+      setDefaultWeight(null);
+      setMargin(null);
+      await utils.shipping.getSettings.invalidate();
+      await utils.shipping.quote.invalidate();
+    },
+    onError: (mutationError) => toast.error(mutationError.message),
+  });
+
+  if (isLoading) return <p role="status">Cargando configuración...</p>;
+  if (error)
+    return (
+      <p role="alert" className="text-red-700">
+        No fue posible cargar la configuración: {error.message}
+      </p>
+    );
+  if (!settings) return null;
+
+  return (
+    <form
+      className="grid gap-4 sm:grid-cols-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        updateSettings.mutate({
+          defaultGarmentWeightGrams: Number(
+            defaultWeight ?? settings.defaultGarmentWeightGrams,
+          ),
+          marginPercent: Number(margin ?? settings.marginPercent),
+        });
+      }}
+    >
+      <div className="space-y-1.5">
+        <Label htmlFor="defaultGarmentWeightGrams">
+          Peso predeterminado por prenda (gramos)
+        </Label>
+        <Input
+          id="defaultGarmentWeightGrams"
+          type="number"
+          min={100}
+          max={5000}
+          step={50}
+          value={defaultWeight ?? settings.defaultGarmentWeightGrams}
+          onChange={(event) => setDefaultWeight(event.target.value)}
+          required
+          className="min-h-11"
+        />
+        <p className="text-muted-foreground text-xs">
+          Se aplica solo a prendas sin peso individual y se multiplica por la
+          cantidad.
+        </p>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="shippingMarginPercent">Margen de seguridad (%)</Label>
+        <Input
+          id="shippingMarginPercent"
+          type="number"
+          min={1}
+          max={100}
+          step={1}
+          value={margin ?? settings.marginPercent}
+          onChange={(event) => setMargin(event.target.value)}
+          required
+          className="min-h-11"
+        />
+        <p className="text-muted-foreground text-xs">
+          Se suma a la tarifa base para cubrir variaciones de peso y empaque.
+        </p>
+      </div>
+      <Button
+        type="submit"
+        disabled={updateSettings.isPending}
+        className="min-h-11 sm:col-span-2 sm:w-fit"
+      >
+        {updateSettings.isPending ? "Guardando..." : "Guardar configuración"}
+      </Button>
+    </form>
+  );
 }
 
 function RateForm({
@@ -58,8 +145,7 @@ function RateForm({
       | "packageWeightGrams"
       | "minWeightGrams"
       | "maxWeightGrams"
-      | "cost"
-      | "marginPercent",
+      | "cost",
     value: string,
   ) =>
     setFields((current) => ({
@@ -101,7 +187,6 @@ function RateForm({
           ["minWeightGrams", "Peso mínimo (gramos)", 1, 100000],
           ["maxWeightGrams", "Peso máximo (gramos)", 1, 100000],
           ["cost", "Tarifa base consultada (COP)", 1, 100000000],
-          ["marginPercent", "Margen de seguridad (%)", 1, 100],
         ] as const
       ).map(([field, label, min, max]) => (
         <div key={field} className="space-y-1.5">
@@ -173,19 +258,30 @@ export function ShippingRates() {
     <div className="space-y-8">
       <section className="space-y-4 rounded-xl border p-4 sm:p-6">
         <div>
+          <h2 className="text-xl font-semibold">Configuración general</h2>
+          <p className="text-muted-foreground mt-1 text-sm leading-6">
+            Define el peso de referencia para cada prenda sin peso propio y el
+            margen aplicado a todas las tarifas. Los valores iniciales son 500
+            g por prenda y 20% de margen; ajústalos a tus productos y costos.
+          </p>
+        </div>
+        <ShippingSettingsForm />
+      </section>
+      <section className="space-y-4 rounded-xl border p-4 sm:p-6">
+        <div>
           <h2 className="text-xl font-semibold">Añadir tarifa</h2>
           <p className="text-muted-foreground mt-1 text-sm leading-6">
             Configura tarifas de Inter Rapidísimo desde Medellín. Ingresa el
-            valor real consultado con la transportadora; el margen protege
-            contra diferencias de peso, empaque y tarifa, y se muestra como un
-            precio estimado al cliente. Sin una tarifa y pesos configurados no
+            valor real consultado con la transportadora. El margen general
+            protege contra diferencias de peso, empaque y tarifa; se muestra
+            como un precio estimado al cliente. Sin una tarifa configurada no
             se habilita el pago.
           </p>
         </div>
         <p className="rounded-lg bg-muted p-3 text-sm leading-6">
           Origen fijo: Medellín, Antioquia · Transportadora: Inter Rapidísimo.
-          El 20% de margen inicial es configurable en cada rango. El peso
-          cotizado suma el estimado de las prendas y el empaque.
+          El peso cotizado suma el estimado de las prendas y el empaque; los
+          productos sin peso individual usan el predeterminado general.
         </p>
         <RateForm
           initialValue={emptyRate}
@@ -222,9 +318,8 @@ export function ShippingRates() {
                 </h3>
                 <p className="text-muted-foreground text-sm">
                   {rate.active ? "Activa" : "Inactiva"} · Base{" "}
-                  {formatCOP(rate.cost)} + {rate.marginPercent}% ={" "}
-                  {formatCOP(Math.ceil(rate.cost * (1 + rate.marginPercent / 100)))}{" "}
-                  estimado · Empaque {rate.packageWeightGrams} g
+                  {formatCOP(rate.cost)} de base · Empaque{" "}
+                  {rate.packageWeightGrams} g
                 </p>
               </div>
               <Button
