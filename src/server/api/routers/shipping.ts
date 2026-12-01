@@ -50,7 +50,6 @@ const quoteInput = z.object({
 const shippingSettingsInput = z.object({
   defaultGarmentWeightGrams: z.number().int().min(100).max(5000),
   defaultPackageWeightGrams: z.number().int().min(0).max(10000),
-  fallbackBaseCost: z.number().int().min(1).max(100000000),
   marginPercent: z.number().int().min(1).max(100),
 });
 
@@ -60,7 +59,7 @@ export const shippingRouter = createTRPCRouter({
     const [products, rates, settings] = await Promise.all([
       ctx.db.menuItem.findMany({
         where: { id: { in: productIds }, available: true },
-        select: { id: true, weightGrams: true },
+        select: { id: true, weightGrams: true, price: true },
       }),
       ctx.db.shippingRate.findMany({ where: { active: true } }),
       ctx.db.shippingSettings.findUnique({ where: { id: "primary" } }),
@@ -75,6 +74,10 @@ export const shippingRouter = createTRPCRouter({
       settings: settings ?? DEFAULT_SHIPPING_SETTINGS,
       address: input.address,
       postalCode: input.postalCode,
+      declaredValue: input.items.reduce((subtotal, item) => {
+        const product = products.find(({ id }) => id === item.productId);
+        return subtotal + (product?.price ?? 0) * item.quantity;
+      }, 0),
     });
     if (!quote.available) return quote;
     return {

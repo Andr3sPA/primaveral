@@ -36,7 +36,6 @@ import {
 import { formatCOP } from "@/lib/format-currency";
 import {
   DEFAULT_SHIPPING_SETTINGS,
-  NATIONAL_SHIPPING_ESTIMATE_ID,
   quoteShipping,
   type ShippingQuote,
 } from "@/server/shipping/shipping";
@@ -209,7 +208,6 @@ export const createOrderInputSchema = z
     shippingRateId: z
       .string()
       .cuid()
-      .or(z.literal(NATIONAL_SHIPPING_ESTIMATE_ID))
       .or(z.string().regex(/^envia:interrapidisimo:[a-z0-9_-]+$/)),
     quotedShippingCost: z.number().int().positive(),
   })
@@ -245,12 +243,21 @@ export const orderRouter = createTRPCRouter({
       const paymentStatusToken = createPaymentStatusToken();
 
       const session = ctx.session?.user;
-      if (!session && !input.email) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message:
-            "El correo electrónico es obligatorio para comprar como invitado.",
-        });
+      if (!session) {
+        if (!input.email) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message:
+              "El correo electrónico es obligatorio para comprar como invitado.",
+          });
+        }
+        if ((input.phone?.trim().length ?? 0) < 7) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message:
+              "El teléfono móvil es obligatorio para comprar como invitado.",
+          });
+        }
       }
 
       const customer = session
@@ -332,6 +339,7 @@ export const orderRouter = createTRPCRouter({
           settings: shippingSettings ?? DEFAULT_SHIPPING_SETTINGS,
           address: input.address,
           postalCode: input.postalCode,
+          declaredValue: productSubtotal,
         });
         selectedEnviaRate = quote.available
           ? quote.options.find((option) => option.id === input.shippingRateId)
@@ -372,12 +380,9 @@ export const orderRouter = createTRPCRouter({
               });
             }
           }
-          const shippingRatesPromise =
-            input.shippingRateId === NATIONAL_SHIPPING_ESTIMATE_ID
-              ? tx.shippingRate.findMany({ where: { active: true } })
-              : tx.shippingRate
-                  .findUnique({ where: { id: input.shippingRateId } })
-                  .then((rate) => (rate ? [rate] : []));
+          const shippingRatesPromise = tx.shippingRate
+            .findUnique({ where: { id: input.shippingRateId } })
+            .then((rate) => (rate ? [rate] : []));
           let selectedRate = selectedEnviaRate;
           if (!selectedRate) {
             const [shippingRates, currentProducts, shippingSettings] =

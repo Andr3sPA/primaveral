@@ -182,6 +182,15 @@ export function Checkout() {
   };
 
   const onSubmit = (values: CheckoutValues) => {
+    if (!isAuthenticated && (values.phone?.trim().length ?? 0) < 7) {
+      setError("phone", {
+        type: "required",
+        message:
+          "El teléfono móvil es obligatorio para comprar como invitado.",
+      });
+      return;
+    }
+
     if (
       wompiAvailability.isLoading ||
       wompiAvailability.isError ||
@@ -500,6 +509,16 @@ export function Checkout() {
                   </span>
                 </p>
               </div>
+              {shippingQuote.data?.available === false &&
+                shippingQuote.data.reason === "rate_unavailable" && (
+                  <p
+                    role="status"
+                    className="mt-4 text-sm leading-6 text-[#514060]"
+                  >
+                    No hay una tarifa disponible para este destino y peso.
+                    Consulta el envío con Primaveral antes de comprar.
+                  </p>
+                )}
               {shippingQuote.isError && (
                 <Button
                   type="button"
@@ -688,7 +707,10 @@ export function Checkout() {
                   name="phone"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Teléfono (opcional)</FormLabel>
+                      <FormLabel>
+                        Teléfono móvil
+                        {isAuthenticated ? " (opcional)" : ""}
+                      </FormLabel>
                       <FormControl>
                         <Input
                           {...field}
@@ -697,6 +719,8 @@ export function Checkout() {
                           placeholder="+57 300 000 0000"
                           readOnly={isAuthenticated && addressMode === "saved"}
                           maxLength={30}
+                          minLength={isAuthenticated ? undefined : 7}
+                          required={!isAuthenticated}
                           className="min-h-11"
                         />
                       </FormControl>

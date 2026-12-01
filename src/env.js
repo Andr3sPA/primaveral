@@ -52,12 +52,6 @@ export const env = createEnv({
       .regex(/^\d{6}$/)
       .optional(),
     ENVIA_ORIGIN_PHONE: z.string().min(7).optional(),
-    ENVIA_PRICE_UPLIFT_PERCENT: z.coerce
-      .number()
-      .int()
-      .min(30)
-      .max(40)
-      .default(35),
     NODE_ENV: z
       .enum(["development", "test", "production"])
       .default("development"),
@@ -116,7 +110,6 @@ export const env = createEnv({
     ENVIA_ORIGIN_STREET: process.env.ENVIA_ORIGIN_STREET,
     ENVIA_ORIGIN_POSTAL_CODE: process.env.ENVIA_ORIGIN_POSTAL_CODE,
     ENVIA_ORIGIN_PHONE: process.env.ENVIA_ORIGIN_PHONE,
-    ENVIA_PRICE_UPLIFT_PERCENT: process.env.ENVIA_PRICE_UPLIFT_PERCENT,
     NODE_ENV: process.env.NODE_ENV,
   },
   /**

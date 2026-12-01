@@ -7,7 +7,7 @@ import {
 } from "../src/server/shipping/envia";
 import { DEFAULT_SHIPPING_SETTINGS } from "../src/server/shipping/shipping";
 
-test("Envia Inter Rapidísimo quote receives one uplift and fixed buffer", () => {
+test("Envia Inter Rapidísimo quote passes through the returned price", () => {
   const rates = parseEnviaShippingRates(
     {
       data: [
@@ -39,49 +39,12 @@ test("Envia Inter Rapidísimo quote receives one uplift and fixed buffer", () =>
     packageWeightGrams: 200,
     shippingWeightGrams: 700,
     shippingBaseCost: 16940,
-    shippingMarginPercent: 40,
-    shippingFixedSurchargeCop: 2000,
-    shippingCost: 25716,
+    shippingMarginPercent: 0,
+    shippingCost: 16940,
     provisional: false,
     provider: "envia",
   });
   assert.equal(isEnviaShippingRateId(rates[0]!.id), true);
-
-  const higherUpliftRate = parseEnviaShippingRates(
-    {
-      data: [
-        {
-          carrier: "interRapidisimo",
-          service: "ground_small",
-          totalPrice: 16940,
-          currency: "COP",
-        },
-      ],
-    },
-    700,
-    200,
-    40,
-  );
-  assert.equal(higherUpliftRate[0]?.shippingCost, 25716);
-  assert.equal(
-    parseEnviaShippingRates(
-      {
-        data: [
-          {
-            carrier: "interRapidisimo",
-            service: "ground_small",
-            totalPrice: 16940,
-            currency: "COP",
-          },
-        ],
-      },
-      700,
-      200,
-      40,
-      0,
-    )[0]?.shippingCost,
-    23716,
-  );
 });
 
 test("Envia quote parser rejects other currencies and malformed rate IDs", () => {
@@ -120,8 +83,6 @@ test("live quote requests only Inter Rapidísimo and uses the municipality catal
     "ENVIA_ORIGIN_STREET",
     "ENVIA_ORIGIN_POSTAL_CODE",
     "ENVIA_ORIGIN_PHONE",
-    "ENVIA_PRICE_UPLIFT_PERCENT",
-    "ENVIA_FIXED_SURCHARGE_COP",
   ] as const;
   const previous = Object.fromEntries(
     keys.map((key) => [key, process.env[key]]),
@@ -134,8 +95,6 @@ test("live quote requests only Inter Rapidísimo and uses the municipality catal
   process.env.ENVIA_ORIGIN_STREET = "Carrera 52 # 50-55";
   process.env.ENVIA_ORIGIN_POSTAL_CODE = "050021";
   process.env.ENVIA_ORIGIN_PHONE = "3000000000";
-  process.env.ENVIA_PRICE_UPLIFT_PERCENT = "40";
-  process.env.ENVIA_FIXED_SURCHARGE_COP = "2000";
   globalThis.fetch = async (_input, init) => {
     requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
     return new Response(
@@ -163,14 +122,22 @@ test("live quote requests only Inter Rapidísimo and uses the municipality catal
       settings: DEFAULT_SHIPPING_SETTINGS,
       address: "Carrera 10 # 20-30",
       postalCode: "110111",
+      declaredValue: 25000,
     });
 
     assert.equal(quote.available, true);
     if (!quote.available) return;
     assert.equal(quote.options[0]?.id, "envia:interrapidisimo:ground_small");
-    assert.equal(quote.options[0]?.shippingCost, 16000);
-    assert.equal(quote.options[0]?.shippingMarginPercent, 40);
-    assert.equal(quote.options[0]?.shippingFixedSurchargeCop, 2000);
+    assert.equal(quote.options[0]?.shippingCost, 10000);
+    assert.equal(quote.options[0]?.shippingMarginPercent, 0);
+    assert.equal(quote.options[0]?.shippingFixedSurchargeCop, undefined);
+    assert.equal(
+      (
+        (requestBody?.packages as Array<{ declaredValue?: number }> | undefined) ??
+        []
+      )[0]?.declaredValue,
+      25000,
+    );
     assert.equal(
       (requestBody?.shipment as { carrier?: string } | undefined)?.carrier,
       "interrapidisimo",
@@ -201,15 +168,13 @@ test("live quote requests only Inter Rapidísimo and uses the municipality catal
   }
 });
 
-test("Envia failures retain the configured national estimate", async () => {
+test("Envia failures do not invent a nationwide shipping price", async () => {
   const keys = [
     "ENVIA_QUOTES_ENABLED",
     "ENVIA_TOKEN",
     "ENVIA_ORIGIN_STREET",
     "ENVIA_ORIGIN_POSTAL_CODE",
     "ENVIA_ORIGIN_PHONE",
-    "ENVIA_PRICE_UPLIFT_PERCENT",
-    "ENVIA_FIXED_SURCHARGE_COP",
   ] as const;
   const previous = Object.fromEntries(
     keys.map((key) => [key, process.env[key]]),
@@ -222,8 +187,6 @@ test("Envia failures retain the configured national estimate", async () => {
   process.env.ENVIA_ORIGIN_STREET = "Carrera 52 # 50-55";
   process.env.ENVIA_ORIGIN_POSTAL_CODE = "050021";
   process.env.ENVIA_ORIGIN_PHONE = "3000000000";
-  process.env.ENVIA_PRICE_UPLIFT_PERCENT = "40";
-  process.env.ENVIA_FIXED_SURCHARGE_COP = "2000";
   globalThis.fetch = async () => {
     fetchCalls += 1;
     throw new Error("test network failure");
@@ -240,28 +203,13 @@ test("Envia failures retain the configured national estimate", async () => {
       settings: DEFAULT_SHIPPING_SETTINGS,
       address: "Carrera 10 # 20-30",
       postalCode: "110111",
+      declaredValue: 25000,
     });
 
-    assert.equal(quote.available, true);
-    if (!quote.available) return;
-    assert.equal(quote.options[0]?.id, "national-estimate");
-    assert.equal(quote.options[0]?.shippingCost, 24000);
-
-    process.env.ENVIA_FIXED_SURCHARGE_COP = "";
-    const invalidSurchargeQuote = await quoteShippingWithEnvia({
-      lines: [{ productId: "blouse", quantity: 1 }],
-      products: [{ id: "blouse", weightGrams: 500 }],
-      rates: [],
-      municipality: "Bogotá",
-      department: "Bogotá, D.C.",
-      settings: DEFAULT_SHIPPING_SETTINGS,
-      address: "Carrera 10 # 20-30",
-      postalCode: "110111",
+    assert.deepEqual(quote, {
+      available: false,
+      reason: "rate_unavailable",
     });
-
-    assert.equal(invalidSurchargeQuote.available, true);
-    if (!invalidSurchargeQuote.available) return;
-    assert.equal(invalidSurchargeQuote.options[0]?.shippingCost, 24000);
     assert.equal(fetchCalls, 1);
   } finally {
     globalThis.fetch = originalFetch;

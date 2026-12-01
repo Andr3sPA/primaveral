@@ -59,10 +59,10 @@ No ingreses datos de tarjetas reales. Usa únicamente los datos vigentes de la
    Wompi no está disponible o faltan variables, detente: verifica la
    configuración de esa Preview, vuelve a desplegarla y recarga el checkout.
    Prueba también un destino sin tarifa específica (por ejemplo, Puerto
-   Carreño, Vichada): debe usar el costo provisional nacional más el margen y
-   marcarlo como estimación provisional, sin bloquear la compra. El precio
-   provisional es configurable en Administración → Envíos y no es una tarifa
-   oficial de Inter Rapidísimo.
+   Carreño, Vichada): si Envia no devuelve una cotización verificable, el
+   checkout debe indicar que no hay tarifa disponible y no permitir completar
+   la compra con un costo inventado. Para el invitado, confirma que correo y
+   teléfono móvil son obligatorios.
 4. Selecciona **Tarjeta o PSE con Wompi Sandbox (pruebas)**. El botón debe decir
    **Preparar pedido y continuar al pago**. Continúa al checkout hospedado de
    Wompi Sandbox y usa allí un método de prueba aprobado de su documentación.
@@ -116,9 +116,11 @@ No ingreses datos de tarjetas reales. Usa únicamente los datos vigentes de la
   retorno del navegador no lo confirma por sí solo.
 - El pedido conserva el producto, cantidad, precio y plazo que se compraron.
 - Los selectores permiten elegir los 33 departamentos y 1.122 municipios; al
-  cambiar departamento se reinicia el municipio. El costo provisional nacional
-  permite continuar cuando no hay una tarifa específica y el peso nunca se
-  muestra al comprador, también en móvil.
+  cambiar departamento se reinicia el municipio y ambos selectores están
+  ordenados alfabéticamente. El checkout solo permite continuar con una tarifa
+  verificable; el peso nunca se muestra al comprador, también en móvil.
+- El checkout de invitado y el servidor rechazan pedidos sin correo electrónico
+  y teléfono móvil.
 - El comprador puede consultar el pedido sin sesión mediante enlace de correo o
   número de pedido y correo de compra.
 - El correo de confirmación, cada correo de estado y el correo de pago abren el

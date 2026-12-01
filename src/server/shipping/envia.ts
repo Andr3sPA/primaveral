@@ -6,6 +6,7 @@ import {
   normalizeColombiaDestination,
 } from "@/lib/colombia-locations";
 import {
+  calculateProductWeightGrams,
   quoteShipping,
   type ProductWeight,
   type ShippingLine,
@@ -13,9 +14,6 @@ import {
   type ShippingSettings,
 } from "@/server/shipping/shipping";
 
-export const ENVIA_PRICE_UPLIFT_DEFAULT = 40;
-export const ENVIA_FIXED_SURCHARGE_COP_DEFAULT = 2000;
-const ENVIA_FIXED_SURCHARGE_COP_MAX = 20000;
 export const ENVIA_SHIPPING_RATE_ID_PREFIX = "envia:interrapidisimo:";
 
 const responseSchema = z.object({
@@ -39,8 +37,6 @@ export function parseEnviaShippingRates(
   value: unknown,
   shippingWeightGrams: number,
   packageWeightGrams: number,
-  upliftPercent = ENVIA_PRICE_UPLIFT_DEFAULT,
-  fixedSurchargeCop = ENVIA_FIXED_SURCHARGE_COP_DEFAULT,
 ) {
   const parsed = responseSchema.safeParse(value);
   if (!parsed.success) return [];
@@ -67,11 +63,8 @@ export function parseEnviaShippingRates(
         packageWeightGrams,
         shippingWeightGrams,
         shippingBaseCost,
-        shippingMarginPercent: upliftPercent,
-        shippingFixedSurchargeCop: fixedSurchargeCop,
-        shippingCost:
-          Math.ceil(shippingBaseCost * (1 + upliftPercent / 100)) +
-          fixedSurchargeCop,
+        shippingMarginPercent: 0,
+        shippingCost: shippingBaseCost,
         provisional: false,
         provider: "envia" as const,
       },
@@ -85,17 +78,6 @@ function readConfiguration() {
   const originStreet = process.env.ENVIA_ORIGIN_STREET?.trim();
   const originPostalCode = process.env.ENVIA_ORIGIN_POSTAL_CODE?.trim();
   const originPhone = process.env.ENVIA_ORIGIN_PHONE?.trim();
-  const configuredUplift = Number(process.env.ENVIA_PRICE_UPLIFT_PERCENT);
-  const upliftPercent = Number.isInteger(configuredUplift)
-    ? configuredUplift
-    : ENVIA_PRICE_UPLIFT_DEFAULT;
-  const configuredSurcharge = process.env.ENVIA_FIXED_SURCHARGE_COP;
-  const fixedSurchargeCop =
-    configuredSurcharge === undefined
-      ? ENVIA_FIXED_SURCHARGE_COP_DEFAULT
-      : configuredSurcharge.trim()
-        ? Number(configuredSurcharge)
-        : Number.NaN;
 
   if (
     !enabled ||
@@ -103,12 +85,7 @@ function readConfiguration() {
     !originStreet ||
     !originPostalCode ||
     !/^\d{6}$/.test(originPostalCode) ||
-    !originPhone ||
-    upliftPercent < 30 ||
-    upliftPercent > 40 ||
-    !Number.isInteger(fixedSurchargeCop) ||
-    fixedSurchargeCop < 0 ||
-    fixedSurchargeCop > ENVIA_FIXED_SURCHARGE_COP_MAX
+    !originPhone
   ) {
     return null;
   }
@@ -118,8 +95,6 @@ function readConfiguration() {
     originStreet,
     originPostalCode,
     originPhone,
-    upliftPercent,
-    fixedSurchargeCop,
   };
 }
 
@@ -163,10 +138,9 @@ async function requestEnviaRates({
   municipality,
   department,
   postalCode,
+  declaredValue,
   shippingWeightGrams,
   packageWeightGrams,
-  upliftPercent,
-  fixedSurchargeCop,
   token,
   originStreet,
   originPostalCode,
@@ -176,10 +150,9 @@ async function requestEnviaRates({
   municipality: string;
   department: string;
   postalCode: string;
+  declaredValue: number;
   shippingWeightGrams: number;
   packageWeightGrams: number;
-  upliftPercent: number;
-  fixedSurchargeCop: number;
   token: string;
   originStreet: string;
   originPostalCode: string;
@@ -220,7 +193,7 @@ async function requestEnviaRates({
             type: "box",
             content: "Textiles",
             amount: 1,
-            declaredValue: 1,
+            declaredValue,
             weight: Math.max(0.01, shippingWeightGrams / 1000),
             weightUnit: "KG",
             lengthUnit: "CM",
@@ -237,18 +210,16 @@ async function requestEnviaRates({
       await response.json(),
       shippingWeightGrams,
       packageWeightGrams,
-      upliftPercent,
-      fixedSurchargeCop,
     );
     if (!rates.length) {
       console.warn(
-        "Envia returned no usable Inter Rapidísimo rates; using configured shipping estimates.",
+        "Envia returned no usable Inter Rapidísimo rates; no Envia price is available.",
       );
     }
     return rates;
   } catch {
     console.warn(
-      "Envia quote request failed; using configured shipping estimates.",
+      "Envia quote request failed; no Envia price is available.",
     );
     return [];
   }
@@ -263,6 +234,7 @@ export async function quoteShippingWithEnvia({
   settings,
   address,
   postalCode,
+  declaredValue,
 }: {
   lines: ShippingLine[];
   products: ProductWeight[];
@@ -272,6 +244,7 @@ export async function quoteShippingWithEnvia({
   settings: ShippingSettings;
   address?: string;
   postalCode?: string;
+  declaredValue: number;
 }) {
   const configuredQuote = quoteShipping({
     lines,
@@ -283,27 +256,28 @@ export async function quoteShippingWithEnvia({
   });
   const configuration = readConfiguration();
   if (
-    !configuredQuote.available ||
+    (!configuredQuote.available &&
+      configuredQuote.reason !== "rate_unavailable") ||
     !configuration ||
     !address ||
     address.trim().length < 8 ||
     !postalCode ||
-    !/^\d{6}$/.test(postalCode)
+    !/^\d{6}$/.test(postalCode) ||
+    !Number.isSafeInteger(declaredValue) ||
+    declaredValue <= 0
   ) {
     return configuredQuote;
   }
 
-  const weightQuote = quoteShipping({
+  const productWeightGrams = calculateProductWeightGrams({
     lines,
     products,
-    rates: [],
-    municipality,
-    department,
     settings,
   });
-  if (!weightQuote.available) return configuredQuote;
-  const weight = weightQuote.options[0];
-  if (!weight) return configuredQuote;
+  if (productWeightGrams === null) return configuredQuote;
+  const shippingWeightGrams =
+    productWeightGrams + settings.defaultPackageWeightGrams;
+  if (!Number.isSafeInteger(shippingWeightGrams)) return configuredQuote;
 
   const enviaRates = await requestEnviaRates({
     ...configuration,
@@ -311,8 +285,9 @@ export async function quoteShippingWithEnvia({
     municipality,
     department,
     postalCode,
-    shippingWeightGrams: weight.shippingWeightGrams,
-    packageWeightGrams: weight.packageWeightGrams,
+    declaredValue,
+    shippingWeightGrams,
+    packageWeightGrams: settings.defaultPackageWeightGrams,
   });
 
   return enviaRates.length
