@@ -767,16 +767,16 @@ export function Checkout() {
                         </p>
                       )}
                       {selectedShippingOption &&
-                        selectedShippingOption.provider !== "envia" && (
+                        selectedShippingOption.provider === "envia" && (
                           <p className="text-sm leading-6 text-[#514060]">
-                            No hay una cotización de Envia en tiempo real para
-                            esta solicitud. Se aplica una tarifa{" "}
-                            {selectedShippingOption.provisional
-                              ? "nacional de respaldo"
-                              : "configurada por Primaveral"}
-                            ; este es el importe que se suma al pedido, pero el
-                            costo al despachar con Inter Rapidísimo puede
-                            diferir.
+                            El precio incluye un margen de seguridad del{" "}
+                            {selectedShippingOption.shippingMarginPercent}%
+                            {selectedShippingOption.shippingFixedSurchargeCop !==
+                              undefined &&
+                              ` y un cargo adicional de ${formatCOP(
+                                selectedShippingOption.shippingFixedSurchargeCop,
+                              )}`}
+                            .
                           </p>
                         )}
                     </fieldset>

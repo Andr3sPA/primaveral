@@ -13,7 +13,9 @@ import {
   type ShippingSettings,
 } from "@/server/shipping/shipping";
 
-export const ENVIA_PRICE_UPLIFT_DEFAULT = 35;
+export const ENVIA_PRICE_UPLIFT_DEFAULT = 40;
+export const ENVIA_FIXED_SURCHARGE_COP_DEFAULT = 4000;
+const ENVIA_FIXED_SURCHARGE_COP_MAX = 20000;
 export const ENVIA_SHIPPING_RATE_ID_PREFIX = "envia:interrapidisimo:";
 
 const responseSchema = z.object({
@@ -38,6 +40,7 @@ export function parseEnviaShippingRates(
   shippingWeightGrams: number,
   packageWeightGrams: number,
   upliftPercent = ENVIA_PRICE_UPLIFT_DEFAULT,
+  fixedSurchargeCop = ENVIA_FIXED_SURCHARGE_COP_DEFAULT,
 ) {
   const parsed = responseSchema.safeParse(value);
   if (!parsed.success) return [];
@@ -65,7 +68,10 @@ export function parseEnviaShippingRates(
         shippingWeightGrams,
         shippingBaseCost,
         shippingMarginPercent: upliftPercent,
-        shippingCost: Math.ceil(shippingBaseCost * (1 + upliftPercent / 100)),
+        shippingFixedSurchargeCop: fixedSurchargeCop,
+        shippingCost:
+          Math.ceil(shippingBaseCost * (1 + upliftPercent / 100)) +
+          fixedSurchargeCop,
         provisional: false,
         provider: "envia" as const,
       },
@@ -83,6 +89,13 @@ function readConfiguration() {
   const upliftPercent = Number.isInteger(configuredUplift)
     ? configuredUplift
     : ENVIA_PRICE_UPLIFT_DEFAULT;
+  const configuredSurcharge = process.env.ENVIA_FIXED_SURCHARGE_COP;
+  const fixedSurchargeCop =
+    configuredSurcharge === undefined
+      ? ENVIA_FIXED_SURCHARGE_COP_DEFAULT
+      : configuredSurcharge.trim()
+        ? Number(configuredSurcharge)
+        : Number.NaN;
 
   if (
     !enabled ||
@@ -92,7 +105,10 @@ function readConfiguration() {
     !/^\d{6}$/.test(originPostalCode) ||
     !originPhone ||
     upliftPercent < 30 ||
-    upliftPercent > 40
+    upliftPercent > 40 ||
+    !Number.isInteger(fixedSurchargeCop) ||
+    fixedSurchargeCop < 0 ||
+    fixedSurchargeCop > ENVIA_FIXED_SURCHARGE_COP_MAX
   ) {
     return null;
   }
@@ -103,6 +119,7 @@ function readConfiguration() {
     originPostalCode,
     originPhone,
     upliftPercent,
+    fixedSurchargeCop,
   };
 }
 
@@ -149,6 +166,7 @@ async function requestEnviaRates({
   shippingWeightGrams,
   packageWeightGrams,
   upliftPercent,
+  fixedSurchargeCop,
   token,
   originStreet,
   originPostalCode,
@@ -161,6 +179,7 @@ async function requestEnviaRates({
   shippingWeightGrams: number;
   packageWeightGrams: number;
   upliftPercent: number;
+  fixedSurchargeCop: number;
   token: string;
   originStreet: string;
   originPostalCode: string;
@@ -219,6 +238,7 @@ async function requestEnviaRates({
       shippingWeightGrams,
       packageWeightGrams,
       upliftPercent,
+      fixedSurchargeCop,
     );
     if (!rates.length) {
       console.warn(
