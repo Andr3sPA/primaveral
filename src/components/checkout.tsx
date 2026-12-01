@@ -503,8 +503,8 @@ export function Checkout() {
                         />
                       </FormControl>
                       <p className="text-sm leading-6 text-[#514060]">
-                        Se necesita para cotizar en tiempo real con
-                        Inter Rapidísimo. Si lo omites, usaremos la estimación
+                        Se necesita para cotizar en tiempo real con Inter
+                        Rapidísimo. Si lo omites, usaremos la estimación
                         configurada.
                       </p>
                       <FormMessage />
@@ -669,7 +669,7 @@ export function Checkout() {
                     id="shipping-quote-heading"
                     className="font-semibold text-[#35203f]"
                   >
-                    Cotización de envío
+                    Precio del envío
                   </h2>
                   {shippingQuote.isFetching && (
                     <p role="status" className="text-sm text-[#514060]">
@@ -737,11 +737,14 @@ export function Checkout() {
                               {option.provider === "envia"
                                 ? `Inter Rapidísimo · ${option.service?.replace(/[_-]+/g, " ") ?? "cotización"}`
                                 : option.provisional
-                                  ? "Estimación provisional"
-                                  : "Envío estimado"}
+                                  ? "Tarifa de respaldo"
+                                  : "Tarifa configurada"}
                             </span>
                             <span className="store-price">
-                              {formatCOP(option.shippingCost)} estimado
+                              {formatCOP(option.shippingCost)}
+                              {option.provider === "envia"
+                                ? " · precio confirmado"
+                                : " · calculado"}
                             </span>
                           </span>
                         </label>
@@ -750,16 +753,32 @@ export function Checkout() {
                         (option) => option.provider === "envia",
                       ) && (
                         <p className="text-sm leading-6 text-[#514060]">
-                          Incluye un margen estimado del{" "}
+                          Este es el precio de envío confirmado para tu pedido:
+                          cotización actual de Envia más un margen de seguridad
+                          del{" "}
                           {
                             shippingQuote.data.options.find(
                               (option) => option.provider === "envia",
                             )?.shippingMarginPercent
                           }
-                          %; no es una tarifa negociada confirmada. La gestión
-                          del envío se hará directamente con Inter Rapidísimo.
+                          %. Primaveral gestiona el despacho directamente con
+                          Inter Rapidísimo, por lo que su cobro puede diferir de
+                          la cotización de Envia.
                         </p>
                       )}
+                      {selectedShippingOption &&
+                        selectedShippingOption.provider !== "envia" && (
+                          <p className="text-sm leading-6 text-[#514060]">
+                            No hay una cotización de Envia en tiempo real para
+                            esta solicitud. Se aplica una tarifa{" "}
+                            {selectedShippingOption.provisional
+                              ? "nacional de respaldo"
+                              : "configurada por Primaveral"}
+                            ; este es el importe que se suma al pedido, pero el
+                            costo al despachar con Inter Rapidísimo puede
+                            diferir.
+                          </p>
+                        )}
                     </fieldset>
                   ) : null}
                 </section>
@@ -777,7 +796,15 @@ export function Checkout() {
                     <span className="store-price">{formatCOP(subtotal)}</span>
                   </p>
                   <p className="mt-2 flex justify-between gap-3 text-[#514060]">
-                    <span>Envío estimado</span>
+                    <span>
+                      {!selectedShippingOption
+                        ? "Envío"
+                        : selectedShippingOption.provider === "envia"
+                          ? "Envío confirmado"
+                          : selectedShippingOption.provisional
+                            ? "Envío de respaldo"
+                            : "Envío configurado"}
+                    </span>
                     <span className="store-price">
                       {selectedShippingOption
                         ? formatCOP(selectedShippingOption.shippingCost)
@@ -924,7 +951,15 @@ export function Checkout() {
                 <span className="store-price">{formatCOP(subtotal)}</span>
               </p>
               <p className="flex justify-between gap-3">
-                <span>Envío estimado</span>
+                <span>
+                  {!selectedShippingOption
+                    ? "Envío"
+                    : selectedShippingOption.provider === "envia"
+                      ? "Envío confirmado"
+                      : selectedShippingOption.provisional
+                        ? "Envío de respaldo"
+                        : "Envío configurado"}
+                </span>
                 <span className="store-price">
                   {shippingQuote.data?.available
                     ? formatCOP(
@@ -953,12 +988,6 @@ export function Checkout() {
               <p className="text-store-muted mt-3 text-base leading-6">
                 El pedido no se puede confirmar hasta que haya una tarifa real
                 para el peso y destino indicados.
-              </p>
-            )}
-            {selectedShippingOption && (
-              <p className="text-store-muted mt-3 text-sm leading-6">
-                El costo mostrado es una estimación con margen de seguridad; el
-                cobro final de la transportadora puede variar según el paquete.
               </p>
             )}
           </CardContent>
