@@ -57,6 +57,7 @@ export type ShippingQuote =
         shippingWeightGrams: number;
         shippingBaseCost: number;
         shippingMarginPercent: number;
+        shippingFixedSurchargeCop?: number;
         shippingCost: number;
         provisional: boolean;
         provider?: "envia";
