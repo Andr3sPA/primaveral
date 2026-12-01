@@ -38,6 +38,12 @@ const schema = z.object({
     .or(z.literal(""))
     .optional(),
   address: z.string().trim().min(8, "Indica una dirección completa").max(250),
+  postalCode: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, "Indica un código postal colombiano de 6 dígitos")
+    .or(z.literal(""))
+    .optional(),
   municipality: z.string().trim().min(2, "Indica el municipio").max(100),
   department: z.string().trim().min(2, "Indica el departamento").max(100),
   phone: z.string().trim().max(30).optional(),
@@ -65,6 +71,7 @@ export function Checkout() {
       name: "",
       email: "",
       address: "",
+      postalCode: "",
       municipality: "",
       department: "",
       phone: "",
@@ -77,6 +84,20 @@ export function Checkout() {
   const wompiAvailability = api.order.getWompiAvailability.useQuery();
   const municipality = form.watch("municipality");
   const department = form.watch("department");
+  const address = form.watch("address");
+  const postalCode = form.watch("postalCode");
+  const [quotedAddress, setQuotedAddress] = useState("");
+  const [quotedPostalCode, setQuotedPostalCode] = useState("");
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      setQuotedAddress(address);
+      setQuotedPostalCode(postalCode?.trim() ?? "");
+    }, 500);
+    return () => clearTimeout(timeout);
+  }, [address, postalCode]);
+  const quoteIsDebouncing =
+    address !== quotedAddress ||
+    (postalCode?.trim() ?? "") !== quotedPostalCode;
   const shippingQuote = api.shipping.quote.useQuery(
     {
       items: items.map((item) => ({
@@ -85,12 +106,15 @@ export function Checkout() {
       })),
       municipality,
       department,
+      address: quotedAddress,
+      postalCode: /^\d{6}$/.test(quotedPostalCode) ? quotedPostalCode : "",
     },
     {
       enabled:
         items.length > 0 &&
         municipality.trim().length >= 2 &&
         department.trim().length >= 2,
+      staleTime: 30_000,
     },
   );
   const [selectedShippingRateId, setSelectedShippingRateId] = useState("");
@@ -162,6 +186,7 @@ export function Checkout() {
       wompiAvailability.isLoading ||
       wompiAvailability.isError ||
       !wompiAvailability.data?.available ||
+      quoteIsDebouncing ||
       shippingQuote.isFetching ||
       shippingQuote.isError ||
       !shippingQuote.data?.available ||
@@ -198,6 +223,7 @@ export function Checkout() {
         quantity: item.quantity,
       })),
       address: values.address,
+      postalCode: values.postalCode?.trim() || undefined,
       municipality: values.municipality,
       department: values.department,
       phone: values.phone?.trim() ? values.phone : undefined,
@@ -453,6 +479,31 @@ export function Checkout() {
                           maxLength={250}
                           className="min-h-24"
                         />
+                        <FormField
+                          control={form.control}
+                          name="postalCode"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Código postal (opcional)</FormLabel>
+                              <FormControl>
+                                <Input
+                                  {...field}
+                                  inputMode="numeric"
+                                  autoComplete="postal-code"
+                                  placeholder="050001"
+                                  maxLength={6}
+                                  className="min-h-11"
+                                />
+                              </FormControl>
+                              <p className="text-sm leading-6 text-[#514060]">
+                                Se necesita para cotizar en tiempo real con
+                                Inter Rapidísimo. Si lo omites, usaremos la
+                                estimación configurada.
+                              </p>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -623,6 +674,11 @@ export function Checkout() {
                       Calculando opciones para la dirección...
                     </p>
                   )}
+                  {quoteIsDebouncing && (
+                    <p role="status" className="text-sm text-[#514060]">
+                      Actualizando la dirección para cotizar...
+                    </p>
+                  )}
                   {shippingQuote.isError && (
                     <div className="space-y-2">
                       <p role="alert" className="text-sm text-red-700">
@@ -676,9 +732,11 @@ export function Checkout() {
                           />
                           <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3 gap-y-1 text-sm">
                             <span className="font-medium">
-                              {option.provisional
-                                ? "Estimación provisional"
-                                : "Envío estimado"}
+                              {option.provider === "envia"
+                                ? `Inter Rapidísimo · ${option.service?.replace(/[_-]+/g, " ") ?? "cotización"}`
+                                : option.provisional
+                                  ? "Estimación provisional"
+                                  : "Envío estimado"}
                             </span>
                             <span className="store-price">
                               {formatCOP(option.shippingCost)} estimado
@@ -686,6 +744,20 @@ export function Checkout() {
                           </span>
                         </label>
                       ))}
+                      {shippingQuote.data.options.some(
+                        (option) => option.provider === "envia",
+                      ) && (
+                        <p className="text-sm leading-6 text-[#514060]">
+                          Incluye un margen estimado del{" "}
+                          {
+                            shippingQuote.data.options.find(
+                              (option) => option.provider === "envia",
+                            )?.shippingMarginPercent
+                          }
+                          %; no es una tarifa negociada confirmada. La gestión
+                          del envío se hará directamente con Inter Rapidísimo.
+                        </p>
+                      )}
                     </fieldset>
                   ) : null}
                 </section>
@@ -727,6 +799,7 @@ export function Checkout() {
                     createOrder.isPending ||
                     !items.length ||
                     (isAuthenticated && profileQuery.isLoading) ||
+                    quoteIsDebouncing ||
                     shippingQuote.isFetching ||
                     shippingQuote.isError ||
                     !shippingQuote.data?.available ||

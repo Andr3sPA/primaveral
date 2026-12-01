@@ -8,7 +8,7 @@
 - Checkout autenticado con dirección guardada o nueva; el cliente puede guardar la nueva dirección.
 - Compra de invitado sin crear una cuenta. El correo y la dirección, municipio y departamento son obligatorios.
 - Pago en línea por Web Checkout de Wompi; Sandbox/Producción se separan por configuración y la confirmación depende del webhook firmado, no del retorno del navegador. Los pagos contraentrega anteriores permanecen en el historial.
-- Los selectores de dirección cubren los 33 departamentos y 1.122 municipios de Colombia. El envío desde Medellín usa tarifas configuradas cuando coinciden destino y peso; en otros casos se aplica un costo provisional nacional configurable con peso de empaque y margen, sin mostrar pesos al comprador.
+- Los selectores de dirección cubren los 33 departamentos y 1.122 municipios de Colombia. Con Envia habilitado, un código postal y una dirección, el checkout consulta únicamente tarifas de Inter Rapidísimo y muestra el precio de Envia con un margen estimado configurable (35% por defecto, dentro del rango de 30–40%). No es una tarifa negociada confirmada; el negocio gestiona y compra el envío directamente con Inter Rapidísimo, fuera de Envia. Si no hay configuración, datos o tarifa, se conservan las tarifas configuradas y el costo provisional nacional.
 - Seguimiento público sin sesión por número de pedido y correo de compra, además de enlaces privados en los correos de confirmación, pago y cambios de estado.
 
 ## Arquitectura y protecciones
@@ -31,7 +31,11 @@
 
 ## Operación local
 
-No se leyó ningún secreto, no se conectó a una base de datos real y no se enviaron correos. Para la prueba manual futura, prepara una Preview y una base aislada con Wompi Sandbox, configura el remitente verificado de Brevo y sigue [la guía E2E](prueba-e2e-pedidos.es.md). Las pruebas automatizadas simulan Brevo y no realizan pagos.
+El token de Envia debe configurarse como `ENVIA_TOKEN` en el entorno de servidor, junto con `ENVIA_QUOTES_ENABLED=true`, dirección de origen, código postal y teléfono del negocio. Solo se llama `POST /ship/rate/` para Inter Rapidísimo; no se generan guías ni se programan recogidas. Se envían datos mínimos de cotización, el código postal y la dirección que el comprador proporciona; los nombres y teléfonos del destinatario en la solicitud son valores genéricos. La dirección postal se conserva en el pedido para la gestión manual del envío.
+
+La integración se comprobó contra la API de producción de Envia con una ruta y paquete sintéticos: respondió con dos opciones de servicio de Inter Rapidísimo. La cotización no compró una guía ni programó una recogida.
+
+Para una prueba de pago manual, prepara una Preview y una base aislada con Wompi Sandbox, configura el remitente verificado de Brevo y sigue [la guía E2E](prueba-e2e-pedidos.es.md). Las pruebas automatizadas simulan Brevo y no realizan pagos.
 
 ## Validación
 

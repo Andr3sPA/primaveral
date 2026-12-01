@@ -38,7 +38,12 @@ import {
   DEFAULT_SHIPPING_SETTINGS,
   NATIONAL_SHIPPING_ESTIMATE_ID,
   quoteShipping,
+  type ShippingQuote,
 } from "@/server/shipping/shipping";
+import {
+  isEnviaShippingRateId,
+  quoteShippingWithEnvia,
+} from "@/server/shipping/envia";
 
 const ORDER_NOTIFICATION_EMAIL = "primaveralbordados@gmail.com";
 const publicTrackingOrderSelect = {
@@ -190,6 +195,12 @@ export const createOrderInputSchema = z
     address: z.string().trim().min(8).max(250),
     municipality: z.string().trim().min(2).max(100),
     department: z.string().trim().min(2).max(100),
+    postalCode: z
+      .string()
+      .trim()
+      .regex(/^\d{6}$/)
+      .optional()
+      .or(z.literal("")),
     phone: z.string().trim().max(30).optional(),
     email: z.string().trim().toLowerCase().email().max(254).optional(),
     name: z.string().trim().max(100).optional(),
@@ -198,7 +209,8 @@ export const createOrderInputSchema = z
     shippingRateId: z
       .string()
       .cuid()
-      .or(z.literal(NATIONAL_SHIPPING_ESTIMATE_ID)),
+      .or(z.literal(NATIONAL_SHIPPING_ESTIMATE_ID))
+      .or(z.string().regex(/^envia:interrapidisimo:[a-z0-9_-]+$/)),
     quotedShippingCost: z.number().int().positive(),
   })
   .strict();
@@ -301,6 +313,37 @@ export const orderRouter = createTRPCRouter({
         (sum, line) => sum + line.subtotal,
         0,
       );
+      let selectedEnviaRate:
+        | Extract<ShippingQuote, { available: true }>["options"][number]
+        | undefined;
+      if (isEnviaShippingRateId(input.shippingRateId)) {
+        const shippingSettings = await ctx.db.shippingSettings.findUnique({
+          where: { id: "primary" },
+        });
+        const quote = await quoteShippingWithEnvia({
+          lines: input.items,
+          products: products.map(({ id, weightGrams }) => ({
+            id,
+            weightGrams,
+          })),
+          rates: [],
+          municipality: input.municipality,
+          department: input.department,
+          settings: shippingSettings ?? DEFAULT_SHIPPING_SETTINGS,
+          address: input.address,
+          postalCode: input.postalCode,
+        });
+        selectedEnviaRate = quote.available
+          ? quote.options.find((option) => option.id === input.shippingRateId)
+          : undefined;
+        if (!selectedEnviaRate) {
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message:
+              "La cotización de Inter Rapidísimo ya no está disponible. Actualiza la cotización antes de confirmar el pedido.",
+          });
+        }
+      }
       const trackingToken = createOrderTrackingToken();
       const storedTrackingToken = digestOrderTrackingToken(trackingToken);
 
@@ -335,29 +378,34 @@ export const orderRouter = createTRPCRouter({
               : tx.shippingRate
                   .findUnique({ where: { id: input.shippingRateId } })
                   .then((rate) => (rate ? [rate] : []));
-          const [shippingRates, currentProducts, shippingSettings] =
-            await Promise.all([
-              shippingRatesPromise,
-              tx.menuItem.findMany({
-                where: { id: { in: lines.map((line) => line.product.id) } },
-                select: { id: true, weightGrams: true },
-              }),
-              tx.shippingSettings.findUnique({ where: { id: "primary" } }),
-            ]);
-          const quote = quoteShipping({
-            lines: lines.map((line) => ({
-              productId: line.product.id,
-              quantity: line.quantity,
-            })),
-            products: currentProducts,
-            rates: shippingRates,
-            municipality: input.municipality,
-            department: input.department,
-            settings: shippingSettings ?? DEFAULT_SHIPPING_SETTINGS,
-          });
-          const selectedRate =
-            quote.available &&
-            quote.options.find((option) => option.id === input.shippingRateId);
+          let selectedRate = selectedEnviaRate;
+          if (!selectedRate) {
+            const [shippingRates, currentProducts, shippingSettings] =
+              await Promise.all([
+                shippingRatesPromise,
+                tx.menuItem.findMany({
+                  where: { id: { in: lines.map((line) => line.product.id) } },
+                  select: { id: true, weightGrams: true },
+                }),
+                tx.shippingSettings.findUnique({ where: { id: "primary" } }),
+              ]);
+            const quote = quoteShipping({
+              lines: lines.map((line) => ({
+                productId: line.product.id,
+                quantity: line.quantity,
+              })),
+              products: currentProducts,
+              rates: shippingRates,
+              municipality: input.municipality,
+              department: input.department,
+              settings: shippingSettings ?? DEFAULT_SHIPPING_SETTINGS,
+            });
+            selectedRate = quote.available
+              ? quote.options.find(
+                  (option) => option.id === input.shippingRateId,
+                )
+              : undefined;
+          }
           if (!selectedRate) {
             throw new TRPCError({
               code: "PRECONDITION_FAILED",
@@ -386,6 +434,7 @@ export const orderRouter = createTRPCRouter({
                   ? input.name
                   : null,
               address: input.address,
+              postalCode: input.postalCode?.trim() || null,
               municipality: input.municipality,
               department: input.department,
               phone: input.phone?.trim() ? input.phone : null,
