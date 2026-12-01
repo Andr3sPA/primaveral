@@ -50,14 +50,12 @@ function ShippingSettingsForm() {
   } = api.shipping.getSettings.useQuery();
   const [defaultWeight, setDefaultWeight] = React.useState<string | null>(null);
   const [packageWeight, setPackageWeight] = React.useState<string | null>(null);
-  const [fallbackCost, setFallbackCost] = React.useState<string | null>(null);
   const [margin, setMargin] = React.useState<string | null>(null);
   const updateSettings = api.shipping.updateSettings.useMutation({
     onSuccess: async () => {
       toast.success("Configuración general de envíos guardada.");
       setDefaultWeight(null);
       setPackageWeight(null);
-      setFallbackCost(null);
       setMargin(null);
       await utils.shipping.getSettings.invalidate();
       await utils.shipping.quote.invalidate();
@@ -86,7 +84,6 @@ function ShippingSettingsForm() {
           defaultPackageWeightGrams: Number(
             packageWeight ?? settings.defaultPackageWeightGrams,
           ),
-          fallbackBaseCost: Number(fallbackCost ?? settings.fallbackBaseCost),
           marginPercent: Number(margin ?? settings.marginPercent),
         });
       }}
@@ -131,27 +128,9 @@ function ShippingSettingsForm() {
         </p>
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="shippingFallbackBaseCost">
-          Costo base estimado provisional (COP)
+        <Label htmlFor="shippingMarginPercent">
+          Margen para tarifas configuradas (%)
         </Label>
-        <Input
-          id="shippingFallbackBaseCost"
-          type="number"
-          min={1}
-          max={100000000}
-          step={1000}
-          value={fallbackCost ?? settings.fallbackBaseCost}
-          onChange={(event) => setFallbackCost(event.target.value)}
-          required
-          className="min-h-11"
-        />
-        <p className="text-muted-foreground text-xs">
-          Respaldo nacional cuando no hay una tarifa específica configurada; no
-          representa una tarifa oficial de la transportadora.
-        </p>
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="shippingMarginPercent">Margen de seguridad (%)</Label>
         <Input
           id="shippingMarginPercent"
           type="number"
@@ -164,7 +143,8 @@ function ShippingSettingsForm() {
           className="min-h-11"
         />
         <p className="text-muted-foreground text-xs">
-          Se suma a la tarifa base para cubrir variaciones de peso y empaque.
+          Se aplica solo a las tarifas registradas; Envia se cobra al precio
+          devuelto por la plataforma.
         </p>
       </div>
       <Button
@@ -319,8 +299,8 @@ export function ShippingRates() {
         <div>
           <h2 className="text-xl font-semibold">Configuración general</h2>
           <p className="text-muted-foreground mt-1 text-sm leading-6">
-            Define el peso de las prendas y del empaque, el costo provisional
-            nacional y el margen aplicado a las cotizaciones.
+            Define el peso de las prendas y del empaque, y el margen para las
+            tarifas específicas configuradas.
           </p>
         </div>
         <ShippingSettingsForm />
@@ -329,15 +309,16 @@ export function ShippingRates() {
         <div>
           <h2 className="text-xl font-semibold">Añadir tarifa</h2>
           <p className="text-muted-foreground mt-1 text-sm leading-6">
-            Configura tarifas consultadas con la transportadora desde Medellín.
-            Si no hay una tarifa para el destino o el rango de peso, se usará el
-            costo provisional nacional definido arriba más el margen.
+            Registra tarifas verificadas con la transportadora desde Medellín.
+            Si no hay un precio verificable para la ruta y el peso, el checkout
+            no inventará un costo.
           </p>
         </div>
         <p className="bg-muted rounded-lg p-3 text-sm leading-6">
           Origen fijo: Medellín, Antioquia · Transportadora: Inter Rapidísimo.
-          El catálogo cubre los 33 departamentos y 1.122 municipios de Colombia.
-          El peso calculado suma prendas y empaque; no se muestra al comprador.
+          El selector incluye los 33 departamentos y 1.122 municipios de
+          Colombia; esto no garantiza una tarifa para cada ruta. El peso
+          calculado suma prendas y empaque; no se muestra al comprador.
         </p>
         <RateForm
           initialValue={emptyRate}
@@ -357,8 +338,8 @@ export function ShippingRates() {
         )}
         {rates?.length === 0 && (
           <p className="rounded-xl border border-dashed p-6 text-sm leading-6">
-            Aún no hay tarifas específicas. El checkout usará el costo
-            provisional nacional hasta que configures tarifas consultadas.
+            Aún no hay tarifas específicas. El checkout solo podrá continuar
+            si Envia devuelve una cotización verificable para la ruta.
           </p>
         )}
         {rates?.map((rate) => (

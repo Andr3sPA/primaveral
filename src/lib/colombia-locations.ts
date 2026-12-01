@@ -8,8 +8,14 @@ import divisions from "@/lib/data/colombia-divisions.json";
  * accent (updated 2026-09-08).
  */
 
-export const COLOMBIA_DEPARTMENTS = divisions.departments;
-export const COLOMBIA_MUNICIPALITIES = divisions.municipalities;
+const spanishNameOrder = new Intl.Collator("es-CO", { sensitivity: "base" });
+
+export const COLOMBIA_DEPARTMENTS = [...divisions.departments].sort(
+  (first, second) => spanishNameOrder.compare(first.name, second.name),
+);
+export const COLOMBIA_MUNICIPALITIES = [...divisions.municipalities].sort(
+  (first, second) => spanishNameOrder.compare(first.name, second.name),
+);
 
 export function getMunicipalitiesForDepartment(departmentName: string) {
   const department = normalizeColombiaLocation(departmentName);

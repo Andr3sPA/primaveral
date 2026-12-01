@@ -18,18 +18,14 @@ export type ShippingRate = {
 export type ShippingSettings = {
   defaultGarmentWeightGrams: number;
   defaultPackageWeightGrams: number;
-  fallbackBaseCost: number;
   marginPercent: number;
 };
 
 export const DEFAULT_SHIPPING_SETTINGS: ShippingSettings = {
   defaultGarmentWeightGrams: 500,
   defaultPackageWeightGrams: 200,
-  fallbackBaseCost: 20000,
   marginPercent: 20,
 };
-
-export const NATIONAL_SHIPPING_ESTIMATE_ID = "national-estimate";
 
 export type ShippingLine = {
   productId: string;
@@ -41,10 +37,38 @@ export type ProductWeight = {
   weightGrams: number;
 };
 
+export function calculateProductWeightGrams({
+  lines,
+  products,
+  settings,
+}: {
+  lines: ShippingLine[];
+  products: ProductWeight[];
+  settings: ShippingSettings;
+}) {
+  const productsById = new Map(
+    products.map((product) => [product.id, product]),
+  );
+  let productWeightGrams = 0;
+  for (const line of lines) {
+    const product = productsById.get(line.productId);
+    if (!product) return null;
+    const weightGrams =
+      product.weightGrams > 0
+        ? product.weightGrams
+        : settings.defaultGarmentWeightGrams;
+    productWeightGrams += weightGrams * line.quantity;
+  }
+
+  return Number.isSafeInteger(productWeightGrams) && productWeightGrams > 0
+    ? productWeightGrams
+    : null;
+}
+
 export type ShippingQuote =
   | {
       available: false;
-      reason: "weight_not_configured" | "invalid_destination";
+      reason: "weight_not_configured" | "invalid_destination" | "rate_unavailable";
     }
   | {
       available: true;
@@ -80,23 +104,12 @@ export function quoteShipping({
   department: string;
   settings: ShippingSettings;
 }): ShippingQuote {
-  const productsById = new Map(
-    products.map((product) => [product.id, product]),
-  );
-  let productWeightGrams = 0;
-  for (const line of lines) {
-    const product = productsById.get(line.productId);
-    if (!product) {
-      return { available: false, reason: "weight_not_configured" };
-    }
-    const weightGrams =
-      product.weightGrams > 0
-        ? product.weightGrams
-        : settings.defaultGarmentWeightGrams;
-    productWeightGrams += weightGrams * line.quantity;
-  }
-
-  if (!Number.isSafeInteger(productWeightGrams) || productWeightGrams <= 0) {
+  const productWeightGrams = calculateProductWeightGrams({
+    lines,
+    products,
+    settings,
+  });
+  if (productWeightGrams === null) {
     return { available: false, reason: "weight_not_configured" };
   }
 
@@ -143,24 +156,5 @@ export function quoteShipping({
     };
   }
 
-  const packageWeightGrams = settings.defaultPackageWeightGrams;
-  return {
-    available: true,
-    options: [
-      {
-        id: NATIONAL_SHIPPING_ESTIMATE_ID,
-        carrier: "Inter Rapidísimo",
-        originMunicipality: "Medellín",
-        originDepartment: "Antioquia",
-        packageWeightGrams,
-        shippingWeightGrams: productWeightGrams + packageWeightGrams,
-        shippingBaseCost: settings.fallbackBaseCost,
-        shippingMarginPercent: settings.marginPercent,
-        shippingCost: Math.ceil(
-          settings.fallbackBaseCost * (1 + settings.marginPercent / 100),
-        ),
-        provisional: true,
-      },
-    ],
-  };
+  return { available: false, reason: "rate_unavailable" };
 }

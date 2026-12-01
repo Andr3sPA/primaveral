@@ -9,7 +9,6 @@ import {
 } from "../src/lib/colombia-locations";
 import {
   DEFAULT_SHIPPING_SETTINGS,
-  NATIONAL_SHIPPING_ESTIMATE_ID,
   quoteShipping,
   type ShippingRate,
 } from "../src/server/shipping/shipping";
@@ -97,7 +96,7 @@ test("shipping quote uses synthetic weights, destination and tariff ranges", () 
   });
 });
 
-test("shipping quote uses the default garment weight and a nationwide fallback", () => {
+test("shipping quote uses the default garment weight and rejects missing rates", () => {
   const missingWeight = quoteShipping({
     lines: [{ productId: "blouse", quantity: 1 }],
     products: [],
@@ -119,46 +118,10 @@ test("shipping quote uses the default garment weight and a nationwide fallback",
     available: false,
     reason: "weight_not_configured",
   });
-  assert.equal(missingTariff.available, true);
-  if (!missingTariff.available) return;
-  assert.deepEqual(missingTariff.options[0], {
-    id: NATIONAL_SHIPPING_ESTIMATE_ID,
-    carrier: "Inter Rapidísimo",
-    originMunicipality: "Medellín",
-    originDepartment: "Antioquia",
-    packageWeightGrams: 200,
-    shippingWeightGrams: 700,
-    shippingBaseCost: 20000,
-    shippingMarginPercent: 20,
-    shippingCost: 24000,
-    provisional: true,
+  assert.deepEqual(missingTariff, {
+    available: false,
+    reason: "rate_unavailable",
   });
-});
-
-test("the national fallback uses configured package weight, base cost and margin", () => {
-  const quote = quoteShipping({
-    lines: [{ productId: "blouse", quantity: 2 }],
-    products: [{ id: "blouse", weightGrams: 0 }],
-    rates: [],
-    municipality: "Puerto Nariño",
-    department: "Amazonas",
-    settings: {
-      defaultGarmentWeightGrams: 450,
-      defaultPackageWeightGrams: 350,
-      fallbackBaseCost: 25000,
-      marginPercent: 28,
-    },
-  });
-
-  assert.equal(quote.available, true);
-  if (!quote.available) return;
-  assert.equal(quote.options[0]?.shippingWeightGrams, 1250);
-  assert.equal(quote.options[0]?.shippingCost, 32000);
-  assert.equal(quote.options[0]?.provisional, true);
-  assert.equal(
-    amountInWompiCents(50000 + quote.options[0]!.shippingCost),
-    8200000,
-  );
 });
 
 test("checkout total and Wompi amount include the selected synthetic shipping fee", () => {
@@ -229,8 +192,29 @@ test("legacy Bogotá and Cundinamarca names match the Bogotá D.C. catalog entry
 });
 
 test("location selectors include all Colombian departments and municipalities", () => {
+  const spanishNameOrder = new Intl.Collator("es-CO", { sensitivity: "base" });
   assert.equal(COLOMBIA_DEPARTMENTS.length, 33);
   assert.equal(COLOMBIA_MUNICIPALITIES.length, 1122);
+  assert.ok(
+    COLOMBIA_DEPARTMENTS.every(
+      (department, index) =>
+        index === 0 ||
+        spanishNameOrder.compare(
+          COLOMBIA_DEPARTMENTS[index - 1]!.name,
+          department.name,
+        ) <= 0,
+    ),
+  );
+  assert.ok(
+    COLOMBIA_MUNICIPALITIES.every(
+      (municipality, index) =>
+        index === 0 ||
+        spanishNameOrder.compare(
+          COLOMBIA_MUNICIPALITIES[index - 1]!.name,
+          municipality.name,
+        ) <= 0,
+    ),
+  );
   assert.ok(
     getMunicipalitiesForDepartment("Vichada").some(
       (municipality) => municipality.name === "Puerto Carreño",

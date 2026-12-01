@@ -332,7 +332,6 @@ function createMemoryDatabase(
         id: "primary",
         defaultGarmentWeightGrams: 500,
         defaultPackageWeightGrams: 200,
-        fallbackBaseCost: 20000,
         marginPercent: 20,
       }),
     },
@@ -867,6 +866,13 @@ test("the complete account and checkout flow works with an in-memory database an
       caller.order.createNew(orderInput),
       /correo electrónico es obligatorio/i,
     );
+    await assert.rejects(
+      caller.order.createNew({
+        ...orderInput,
+        email: "guest@example.test",
+      }),
+      /teléfono móvil es obligatorio/i,
+    );
     const guestOrder = await caller.order.createNew({
       ...orderInput,
       email: "guest@example.test",
@@ -1028,6 +1034,7 @@ test("guest tracking stays private until email verification associates the order
       address: "Calle 10 # 20-30",
       municipality: "Bogotá",
       department: "Cundinamarca",
+      phone: "3105551234",
       email: "  Customer@Example.test ",
       ...testShipping,
     });
@@ -1129,6 +1136,7 @@ test("order status emails go to the customer only after a real status change", a
       address: "Calle 10 # 20-30",
       municipality: "Bogotá",
       department: "Cundinamarca",
+      phone: "3105551234",
       email: "cliente@example.test",
       ...testShipping,
     });
@@ -1237,6 +1245,7 @@ test("a failed order notification does not fail or roll back the saved order", a
       address: "Calle 10 # 20-30",
       municipality: "Bogotá",
       department: "Cundinamarca",
+      phone: "3105551234",
       email: "cliente@example.test",
       ...testShipping,
     });
@@ -1283,35 +1292,26 @@ test("order input does not accept client-selected payment methods", () => {
       shippingRateId: "national-estimate",
       quotedShippingCost: 24000,
     }).success,
-    true,
+    false,
   );
 });
 
-test("order creation accepts the nationwide provisional shipping estimate", async () => {
+test("order creation rejects destinations without a route-specific rate", async () => {
   const { database, orders } = createMemoryDatabase();
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => new Response(null, { status: 201 });
-
-  try {
-    const caller = createCaller(createContext(database));
-    const order = await caller.order.createNew({
+  const caller = createCaller(createContext(database));
+  await assert.rejects(
+    caller.order.createNew({
       items: [{ productId: "c123456789012345678901234", quantity: 1 }],
       address: "Calle 10 # 20-30",
       municipality: "Puerto Carreño",
       department: "Vichada",
       email: "customer@example.test",
-      shippingRateId: "national-estimate",
-      quotedShippingCost: 24000,
-    });
-
-    assert.equal(order.shippingCost, 24000);
-    assert.equal(order.total, 24025);
-    assert.equal(order.wompiCheckout?.amountInCents, 2402500);
-    assert.equal(orders[0]?.shippingBaseCost, 20000);
-    assert.equal(orders[0]?.shippingWeightGrams, 700);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+      phone: "3105551234",
+      ...testShipping,
+    }),
+    /envío ya no está disponible/i,
+  );
+  assert.equal(orders.length, 0);
 });
 
 test("product names preserve Spanish accents and ñ through API validation", () => {
