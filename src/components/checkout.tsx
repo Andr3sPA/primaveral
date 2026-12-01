@@ -223,7 +223,9 @@ export function Checkout() {
         quantity: item.quantity,
       })),
       address: values.address,
-      postalCode: values.postalCode?.trim() || undefined,
+      postalCode: values.postalCode?.trim()
+        ? values.postalCode.trim()
+        : undefined,
       municipality: values.municipality,
       department: values.department,
       phone: values.phone?.trim() ? values.phone : undefined,

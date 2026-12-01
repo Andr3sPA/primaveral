@@ -434,7 +434,9 @@ export const orderRouter = createTRPCRouter({
                   ? input.name
                   : null,
               address: input.address,
-              postalCode: input.postalCode?.trim() || null,
+              postalCode: input.postalCode?.trim()
+                ? input.postalCode.trim()
+                : null,
               municipality: input.municipality,
               department: input.department,
               phone: input.phone?.trim() ? input.phone : null,
