@@ -368,24 +368,153 @@ export function Checkout() {
   }
 
   return (
-    <main className="botanical-page mx-auto grid w-full max-w-6xl grid-cols-1 gap-8 px-4 py-8 sm:px-6 sm:py-12 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-10">
-      <section>
-        <button
-          type="button"
-          onClick={() => router.back()}
-          className="mb-6 inline-flex min-h-11 items-center text-base font-medium text-[#48235c] underline-offset-4 hover:underline sm:mb-8"
-        >
-          ← Volver a la colección
-        </button>
-        <h1 className="font-display text-3xl font-semibold text-[#48235c] sm:text-4xl">
-          Finalizar pedido
-        </h1>
-        <p className="mt-2 text-base leading-7 text-[#514060]">
-          {isAuthenticated
-            ? "Elige una dirección guardada o indica una nueva."
-            : "Puedes completar tu compra sin crear una cuenta."}
-        </p>
-        <Card className="mt-8 rounded-2xl border-[#e7dbea] bg-white shadow-sm">
+    <main className="botanical-page mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
+      <button
+        type="button"
+        onClick={() => router.back()}
+        className="mb-6 inline-flex min-h-11 items-center text-base font-medium text-[#48235c] underline-offset-4 hover:underline sm:mb-8"
+      >
+        ← Volver a la colección
+      </button>
+      <h1 className="font-display text-3xl font-semibold text-[#48235c] sm:text-4xl">
+        Finalizar pedido
+      </h1>
+      <p className="mt-2 text-base leading-7 text-[#514060]">
+        {isAuthenticated
+          ? "Elige una dirección guardada o indica una nueva."
+          : "Puedes completar tu compra sin crear una cuenta."}
+      </p>
+      <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-10">
+        <aside className="order-1 lg:order-2">
+          <Card className="rounded-2xl border-[#e7dbea] bg-white shadow-sm">
+            <CardContent className="p-4 sm:p-6">
+              <h2 className="font-display text-xl font-semibold text-[#48235c]">
+                Resumen
+              </h2>
+              <div className="mt-5 space-y-4">
+                {items.map((item) => (
+                  <div
+                    key={`${item.id}-${item.size}-${item.color}`}
+                    className="flex flex-col gap-3 border-b border-[#eee5f0] py-4 last:border-b-0 sm:flex-row sm:items-center"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-[#f2eaf5]">
+                        {item.imageUrl && (
+                          <Image
+                            src={item.imageUrl}
+                            alt=""
+                            width={56}
+                            height={56}
+                            className="h-full w-full object-cover"
+                          />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-base font-medium break-words text-[#35203f]">
+                          {item.title}
+                        </p>
+                        <p className="store-price text-base text-[#514060]">
+                          {formatCOP(item.price)}
+                        </p>
+                        {item.fulfillmentType === "SOURCED_TO_ORDER" && (
+                          <p className="mt-1 text-sm text-[#514060]">
+                            Entrega estimada:{" "}
+                            {item.leadTimeDays && item.leadTimeDays > 0
+                              ? `${item.leadTimeDays} ${item.leadTimeDays === 1 ? "día" : "días"}`
+                              : "por confirmar"}
+                          </p>
+                        )}
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            aria-label={`Quitar una unidad de ${item.title}`}
+                            onClick={() =>
+                              updateQuantity(
+                                item.id,
+                                item.quantity - 1,
+                                item.size,
+                                item.color,
+                              )
+                            }
+                            className="grid min-h-11 min-w-11 place-items-center rounded-full border border-[#bcaac5] text-[#48235c] hover:bg-[#f5eaf4]"
+                          >
+                            <Minus className="h-4 w-4" />
+                          </button>
+                          <span className="text-base">{item.quantity}</span>
+                          <button
+                            type="button"
+                            aria-label={`Agregar una unidad de ${item.title}`}
+                            onClick={() =>
+                              updateQuantity(
+                                item.id,
+                                item.quantity + 1,
+                                item.size,
+                                item.color,
+                              )
+                            }
+                            className="grid min-h-11 min-w-11 place-items-center rounded-full border border-[#bcaac5] text-[#48235c] hover:bg-[#f5eaf4]"
+                          >
+                            <Plus className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              removeItem(item.id, item.size, item.color)
+                            }
+                            className="inline-flex min-h-11 items-center px-2 text-base text-[#48235c] underline-offset-4 hover:underline"
+                          >
+                            Quitar
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    <p className="store-price self-end text-base font-semibold text-[#35203f] sm:self-center">
+                      {formatCOP(item.price * item.quantity)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-6 space-y-2 border-t border-[#e7dbea] pt-5 text-base text-[#35203f]">
+                <p className="flex justify-between gap-3">
+                  <span>Subtotal de productos</span>
+                  <span className="store-price">{formatCOP(subtotal)}</span>
+                </p>
+                <p className="flex justify-between gap-3">
+                  <span>Costo de envío</span>
+                  <span className="store-price">
+                    {selectedShippingOption
+                      ? formatCOP(selectedShippingOption.shippingCost)
+                      : quoteIsDebouncing || shippingQuote.isFetching
+                        ? "Calculando..."
+                        : "No disponible"}
+                  </span>
+                </p>
+                <p className="flex justify-between gap-3 border-t border-[#e7dbea] pt-2 text-lg font-semibold">
+                  <span>Total</span>
+                  <span className="store-price">
+                    {selectedShippingOption
+                      ? formatCOP(
+                          subtotal + selectedShippingOption.shippingCost,
+                        )
+                      : "No disponible"}
+                  </span>
+                </p>
+              </div>
+              {shippingQuote.isError && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="mt-4 min-h-11 w-full"
+                  disabled={shippingQuote.isFetching}
+                  onClick={() => void shippingQuote.refetch()}
+                >
+                  Volver a cotizar
+                </Button>
+              )}
+            </CardContent>
+          </Card>
+        </aside>
+        <Card className="order-2 rounded-2xl border-[#e7dbea] bg-white shadow-sm lg:order-1">
           <CardContent className="p-4 sm:p-8">
             <Form {...form}>
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
@@ -502,11 +631,6 @@ export function Checkout() {
                           className="min-h-11"
                         />
                       </FormControl>
-                      <p className="text-sm leading-6 text-[#514060]">
-                        Se necesita para cotizar en tiempo real con Inter
-                        Rapidísimo. Si lo omites, usaremos la estimación
-                        configurada.
-                      </p>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -660,128 +784,6 @@ export function Checkout() {
                     {profileQuery.error.message}
                   </p>
                 )}
-                <section
-                  aria-labelledby="shipping-quote-heading"
-                  aria-busy={shippingQuote.isFetching}
-                  className="space-y-3 rounded-xl border border-[#d9c9df] bg-white p-4"
-                >
-                  <h2
-                    id="shipping-quote-heading"
-                    className="font-semibold text-[#35203f]"
-                  >
-                    Precio del envío
-                  </h2>
-                  {shippingQuote.isFetching && (
-                    <p role="status" className="text-sm text-[#514060]">
-                      Calculando opciones para la dirección...
-                    </p>
-                  )}
-                  {quoteIsDebouncing && (
-                    <p role="status" className="text-sm text-[#514060]">
-                      Actualizando la dirección para cotizar...
-                    </p>
-                  )}
-                  {shippingQuote.isError && (
-                    <div className="space-y-2">
-                      <p role="alert" className="text-sm text-red-700">
-                        No fue posible cotizar el envío. Reintenta antes de
-                        confirmar el pedido.
-                      </p>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="min-h-11"
-                        disabled={shippingQuote.isFetching}
-                        onClick={() => void shippingQuote.refetch()}
-                      >
-                        Volver a cotizar
-                      </Button>
-                    </div>
-                  )}
-                  {!municipality.trim() || !department.trim() ? (
-                    <p className="text-sm leading-6 text-[#514060]">
-                      Indica municipio y departamento para consultar las
-                      opciones de envío en Colombia.
-                    </p>
-                  ) : shippingQuote.data && !shippingQuote.data.available ? (
-                    <p
-                      role="status"
-                      className="text-sm leading-6 text-[#514060]"
-                    >
-                      {shippingQuote.data.reason === "weight_not_configured"
-                        ? "No pudimos calcular el peso de las prendas del pedido."
-                        : "No fue posible calcular el envío para esta dirección. Revisa el municipio y el departamento."}
-                    </p>
-                  ) : shippingQuote.data?.available ? (
-                    <fieldset className="space-y-2">
-                      <legend className="text-sm text-[#514060]">
-                        Selecciona la opción de envío
-                      </legend>
-                      {shippingQuote.data.options.map((option) => (
-                        <label
-                          key={option.id}
-                          className="flex min-h-12 cursor-pointer items-start gap-3 rounded-lg border border-[#d9c9df] p-3"
-                        >
-                          <input
-                            type="radio"
-                            name="shippingRate"
-                            value={option.id}
-                            checked={selectedShippingRateId === option.id}
-                            onChange={() =>
-                              setSelectedShippingRateId(option.id)
-                            }
-                            className="mt-1 size-4"
-                          />
-                          <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3 gap-y-1 text-sm">
-                            <span className="font-medium">
-                              {option.provider === "envia"
-                                ? `Inter Rapidísimo · ${option.service?.replace(/[_-]+/g, " ") ?? "cotización"}`
-                                : option.provisional
-                                  ? "Tarifa de respaldo"
-                                  : "Tarifa configurada"}
-                            </span>
-                            <span className="store-price">
-                              {formatCOP(option.shippingCost)}
-                              {option.provider === "envia"
-                                ? " · precio confirmado"
-                                : " · calculado"}
-                            </span>
-                          </span>
-                        </label>
-                      ))}
-                      {shippingQuote.data.options.some(
-                        (option) => option.provider === "envia",
-                      ) && (
-                        <p className="text-sm leading-6 text-[#514060]">
-                          Este es el precio de envío confirmado para tu pedido:
-                          cotización actual de Envia más un margen de seguridad
-                          del{" "}
-                          {
-                            shippingQuote.data.options.find(
-                              (option) => option.provider === "envia",
-                            )?.shippingMarginPercent
-                          }
-                          %. Primaveral gestiona el despacho directamente con
-                          Inter Rapidísimo, por lo que su cobro puede diferir de
-                          la cotización de Envia.
-                        </p>
-                      )}
-                      {selectedShippingOption &&
-                        selectedShippingOption.provider === "envia" && (
-                          <p className="text-sm leading-6 text-[#514060]">
-                            El precio incluye un margen de seguridad del{" "}
-                            {selectedShippingOption.shippingMarginPercent}%
-                            {selectedShippingOption.shippingFixedSurchargeCop !==
-                              undefined &&
-                              ` y un cargo adicional de ${formatCOP(
-                                selectedShippingOption.shippingFixedSurchargeCop,
-                              )}`}
-                            .
-                          </p>
-                        )}
-                    </fieldset>
-                  ) : null}
-                </section>
                 {createOrder.error && (
                   <p
                     role="alert"
@@ -790,38 +792,6 @@ export function Checkout() {
                     {createOrder.error.message}
                   </p>
                 )}
-                <div className="rounded-xl border border-[#d9c9df] bg-[#fbf6fa] p-4 text-base leading-6 text-[#35203f]">
-                  <p className="flex flex-wrap items-baseline justify-between gap-x-3 font-semibold">
-                    <span>Subtotal de productos</span>
-                    <span className="store-price">{formatCOP(subtotal)}</span>
-                  </p>
-                  <p className="mt-2 flex justify-between gap-3 text-[#514060]">
-                    <span>
-                      {!selectedShippingOption
-                        ? "Envío"
-                        : selectedShippingOption.provider === "envia"
-                          ? "Envío confirmado"
-                          : selectedShippingOption.provisional
-                            ? "Envío de respaldo"
-                            : "Envío configurado"}
-                    </span>
-                    <span className="store-price">
-                      {selectedShippingOption
-                        ? formatCOP(selectedShippingOption.shippingCost)
-                        : "No disponible"}
-                    </span>
-                  </p>
-                  <p className="mt-2 flex justify-between gap-3 border-t border-[#d9c9df] pt-2 font-semibold">
-                    <span>Total</span>
-                    <span className="store-price">
-                      {selectedShippingOption
-                        ? formatCOP(
-                            subtotal + selectedShippingOption.shippingCost,
-                          )
-                        : "No disponible"}
-                    </span>
-                  </p>
-                </div>
                 <Button
                   type="submit"
                   disabled={
@@ -855,144 +825,7 @@ export function Checkout() {
             </Form>
           </CardContent>
         </Card>
-      </section>
-      <aside>
-        <Card className="rounded-2xl border-[#e7dbea] bg-white shadow-sm">
-          <CardContent className="p-4 sm:p-6">
-            <h2 className="font-display text-xl font-semibold text-[#48235c]">
-              Resumen
-            </h2>
-            <div className="mt-5 space-y-4">
-              {items.map((item) => (
-                <div
-                  key={`${item.id}-${item.size}-${item.color}`}
-                  className="flex flex-col gap-3 border-b border-[#eee5f0] py-4 last:border-b-0 sm:flex-row sm:items-center"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-[#f2eaf5]">
-                      {item.imageUrl && (
-                        <Image
-                          src={item.imageUrl}
-                          alt=""
-                          width={56}
-                          height={56}
-                          className="h-full w-full object-cover"
-                        />
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-base font-medium break-words text-[#35203f]">
-                        {item.title}
-                      </p>
-                      <p className="store-price text-base text-[#514060]">
-                        {formatCOP(item.price)}
-                      </p>
-                      {item.fulfillmentType === "SOURCED_TO_ORDER" && (
-                        <p className="mt-1 text-sm text-[#514060]">
-                          Entrega estimada:{" "}
-                          {item.leadTimeDays && item.leadTimeDays > 0
-                            ? `${item.leadTimeDays} ${item.leadTimeDays === 1 ? "día" : "días"}`
-                            : "por confirmar"}
-                        </p>
-                      )}
-                      <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          aria-label={`Quitar una unidad de ${item.title}`}
-                          onClick={() =>
-                            updateQuantity(
-                              item.id,
-                              item.quantity - 1,
-                              item.size,
-                              item.color,
-                            )
-                          }
-                          className="grid min-h-11 min-w-11 place-items-center rounded-full border border-[#bcaac5] text-[#48235c] hover:bg-[#f5eaf4]"
-                        >
-                          <Minus className="h-4 w-4" />
-                        </button>
-                        <span className="text-base">{item.quantity}</span>
-                        <button
-                          type="button"
-                          aria-label={`Agregar una unidad de ${item.title}`}
-                          onClick={() =>
-                            updateQuantity(
-                              item.id,
-                              item.quantity + 1,
-                              item.size,
-                              item.color,
-                            )
-                          }
-                          className="grid min-h-11 min-w-11 place-items-center rounded-full border border-[#bcaac5] text-[#48235c] hover:bg-[#f5eaf4]"
-                        >
-                          <Plus className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            removeItem(item.id, item.size, item.color)
-                          }
-                          className="inline-flex min-h-11 items-center px-2 text-base text-[#48235c] underline-offset-4 hover:underline"
-                        >
-                          Quitar
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                  <p className="store-price self-end text-base font-semibold text-[#35203f] sm:self-center">
-                    {formatCOP(item.price * item.quantity)}
-                  </p>
-                </div>
-              ))}
-            </div>
-            <div className="mt-6 space-y-2 border-t border-[#e7dbea] pt-5 text-base text-[#35203f]">
-              <p className="flex justify-between gap-3">
-                <span>Subtotal de productos</span>
-                <span className="store-price">{formatCOP(subtotal)}</span>
-              </p>
-              <p className="flex justify-between gap-3">
-                <span>
-                  {!selectedShippingOption
-                    ? "Envío"
-                    : selectedShippingOption.provider === "envia"
-                      ? "Envío confirmado"
-                      : selectedShippingOption.provisional
-                        ? "Envío de respaldo"
-                        : "Envío configurado"}
-                </span>
-                <span className="store-price">
-                  {shippingQuote.data?.available
-                    ? formatCOP(
-                        shippingQuote.data.options.find(
-                          (option) => option.id === selectedShippingRateId,
-                        )?.shippingCost ?? 0,
-                      )
-                    : "No disponible"}
-                </span>
-              </p>
-              <p className="flex justify-between gap-3 border-t border-[#e7dbea] pt-2 text-lg font-semibold">
-                <span>Total</span>
-                <span className="store-price">
-                  {shippingQuote.data?.available
-                    ? formatCOP(
-                        subtotal +
-                          (shippingQuote.data.options.find(
-                            (option) => option.id === selectedShippingRateId,
-                          )?.shippingCost ?? 0),
-                      )
-                    : "No disponible"}
-                </span>
-              </p>
-            </div>
-            {!shippingQuote.data?.available && (
-              <p className="text-store-muted mt-3 text-base leading-6">
-                El pedido no se puede confirmar hasta que haya una tarifa real
-                para el peso y destino indicados.
-              </p>
-            )}
-          </CardContent>
-        </Card>
-      </aside>
+      </div>
     </main>
   );
 }
