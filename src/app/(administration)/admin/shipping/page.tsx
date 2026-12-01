@@ -8,7 +8,7 @@ export default function ShippingPage() {
           Administración
         </p>
         <h1 className="mt-2 text-3xl font-medium text-stone-900">
-          Tarifas de envío
+          Configuración de envíos
         </h1>
       </header>
       <ShippingRates />

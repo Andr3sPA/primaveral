@@ -7,7 +7,7 @@
 - Perfil autenticado con dirección, municipio y departamento para futuras compras.
 - Checkout autenticado con dirección guardada o nueva; el cliente puede guardar la nueva dirección.
 - Compra de invitado sin crear una cuenta. El correo y la dirección, municipio y departamento son obligatorios.
-- Pago contra entrega o Web Checkout de Wompi; Sandbox/Producción se separan por configuración y la confirmación depende del webhook firmado, no del retorno del navegador.
+- Pago en línea por Web Checkout de Wompi; Sandbox/Producción se separan por configuración y la confirmación depende del webhook firmado, no del retorno del navegador. Los pagos contraentrega anteriores permanecen en el historial.
 - Seguimiento público sin sesión por número de pedido y correo de compra, además de enlaces privados en los correos de confirmación, pago y cambios de estado.
 
 ## Arquitectura y protecciones
@@ -19,7 +19,7 @@
 - La API vuelve a comprobar usuario verificado, disponibilidad y stock. El pedido, sus líneas, el pago pendiente, la reducción de existencias y el guardado opcional de dirección se ejecutan dentro de una transacción.
 - Los enlaces de correo de seguimiento se firman con `AUTH_SECRET`; los enlaces aleatorios existentes continúan validándose mediante su hash guardado. La búsqueda pública por número/correo solo devuelve estado, pago y productos, no dirección ni teléfono.
 - Los estados del pedido siguen una secuencia controlada: recibido → preparación → listo para entrega → entregado; se puede cancelar mientras el pedido siga abierto. Los pedidos entregados o cancelados son terminales.
-- Al cancelar un pedido se devuelve el stock reservado en la misma transacción. Administración puede marcar como recibido un pago contraentrega pendiente; la actualización envía un correo con seguimiento directo.
+- Al cancelar un pedido se devuelve el stock reservado en la misma transacción.
 - `Order.userId` y la relación a la cuenta son opcionales para conservar pedidos de invitado; municipio y departamento son opcionales en el esquema para compatibilidad con pedidos históricos, pero requeridos por el checkout.
 - La migración incremental de direcciones y pedidos de invitado no es una migración inicial. No ejecutar `prisma db push` contra producción; revisar la guía de migraciones antes de cambiar una base persistente.
 

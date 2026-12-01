@@ -53,11 +53,10 @@ No ingreses datos de tarjetas reales. Usa únicamente los datos vigentes de la
    costo de envío. Finaliza como invitado con un correo que puedas consultar y
    una dirección completa.
 3. Antes de continuar, confirma que el checkout ofrece **Tarjeta o PSE con
-   Wompi Sandbox (pruebas)** habilitado y que no muestra un aviso de Wompi
-   deshabilitado ni variables faltantes. Si aparece, por ejemplo, que falta
-   `WOMPI_REDIRECT_URL`, detente: verifica la variable en el entorno Vercel de
-   esa Preview, vuelve a desplegarla y recarga el checkout. **Pago al recibir**
-   puede seguir disponible, pero no sirve para validar Wompi.
+   Wompi Sandbox (pruebas)** habilitado, no muestra opciones de pago al recibir
+   y presenta el costo estimado del envío sin mostrar el peso del paquete. Si
+   Wompi no está disponible o faltan variables, detente: verifica la
+   configuración de esa Preview, vuelve a desplegarla y recarga el checkout.
 4. Selecciona **Tarjeta o PSE con Wompi Sandbox (pruebas)**. El botón debe decir
    **Preparar pedido y continuar al pago**. Continúa al checkout hospedado de
    Wompi Sandbox y usa allí un método de prueba aprobado de su documentación.
@@ -86,10 +85,9 @@ No ingreses datos de tarjetas reales. Usa únicamente los datos vigentes de la
    cambiar uno cancelado. Prueba la cancelación desde un pedido todavía abierto
    por separado; al cancelar, el inventario reservado debe quedar disponible
    de nuevo.
-4. Para probar contraentrega, crea otro pedido con **Pago al recibir** y, solo
-   después de recibir el dinero de prueba, usa **Marcar pago recibido** en los
-   detalles administrativos. Confirma que el perfil/seguimiento muestra el pago
-   como recibido y que llega el correo con el enlace al mismo pedido.
+4. Comprueba que checkout solo permite preparar el pedido para pago en línea y
+   que no se muestra ninguna opción de pago al recibir. Confirma el pago Sandbox
+   con un evento firmado y verifica el estado desde el seguimiento.
 
 ## 4. Casos de pago y cuenta adicionales
 

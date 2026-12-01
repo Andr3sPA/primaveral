@@ -34,7 +34,10 @@ import {
   type WompiConfig,
 } from "@/server/payments/wompi";
 import { formatCOP } from "@/lib/format-currency";
-import { quoteShipping } from "@/server/shipping/shipping";
+import {
+  DEFAULT_SHIPPING_SETTINGS,
+  quoteShipping,
+} from "@/server/shipping/shipping";
 
 const ORDER_NOTIFICATION_EMAIL = "primaveralbordados@gmail.com";
 const publicTrackingOrderSelect = {
@@ -190,10 +193,9 @@ export const createOrderInputSchema = z.object({
   name: z.string().trim().max(100).optional(),
   saveAddress: z.boolean().default(false),
   confirmLivePayment: z.boolean().default(false),
-  paymentMethod: z.enum(["cash", "wompi"]),
   shippingRateId: z.string().cuid(),
   quotedShippingCost: z.number().int().positive(),
-});
+}).strict();
 
 export const orderRouter = createTRPCRouter({
   getWompiAvailability: publicProcedure.query(() => getWompiAvailability()),
@@ -201,31 +203,28 @@ export const orderRouter = createTRPCRouter({
   createNew: publicProcedure
     .input(createOrderInputSchema)
     .mutation(async ({ ctx, input }) => {
-      let wompiConfig: WompiConfig | null = null;
-      let paymentStatusToken: string | null = null;
-      if (input.paymentMethod === "wompi") {
-        try {
-          wompiConfig = readWompiConfig();
-        } catch (error) {
-          if (error instanceof WompiConfigurationError) {
-            throw new TRPCError({
-              code: "PRECONDITION_FAILED",
-              message: error.message,
-            });
-          }
-          throw error;
-        }
-        if (
-          !isLivePaymentConfirmationValid(wompiConfig, input.confirmLivePayment)
-        ) {
+      let wompiConfig: WompiConfig;
+      try {
+        wompiConfig = readWompiConfig();
+      } catch (error) {
+        if (error instanceof WompiConfigurationError) {
           throw new TRPCError({
             code: "PRECONDITION_FAILED",
-            message:
-              "Confirma que autorizas un cobro real antes de continuar con Wompi Producción.",
+            message: error.message,
           });
         }
-        paymentStatusToken = createPaymentStatusToken();
+        throw error;
       }
+      if (
+        !isLivePaymentConfirmationValid(wompiConfig, input.confirmLivePayment)
+      ) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message:
+            "Confirma que autorizas un cobro real antes de continuar con Wompi Producción.",
+        });
+      }
+      const paymentStatusToken = createPaymentStatusToken();
 
       const session = ctx.session?.user;
       if (!session && !input.email) {
@@ -327,10 +326,13 @@ export const orderRouter = createTRPCRouter({
           const shippingRate = await tx.shippingRate.findUnique({
             where: { id: input.shippingRateId },
           });
-          const currentProducts = await tx.menuItem.findMany({
-            where: { id: { in: lines.map((line) => line.product.id) } },
-            select: { id: true, weightGrams: true },
-          });
+          const [currentProducts, shippingSettings] = await Promise.all([
+            tx.menuItem.findMany({
+              where: { id: { in: lines.map((line) => line.product.id) } },
+              select: { id: true, weightGrams: true },
+            }),
+            tx.shippingSettings.findUnique({ where: { id: "primary" } }),
+          ]);
           const quote = quoteShipping({
             lines: lines.map((line) => ({
               productId: line.product.id,
@@ -340,6 +342,7 @@ export const orderRouter = createTRPCRouter({
             rates: shippingRate ? [shippingRate] : [],
             municipality: input.municipality,
             department: input.department,
+            settings: shippingSettings ?? DEFAULT_SHIPPING_SETTINGS,
           });
           const selectedRate =
             quote.available &&
@@ -393,13 +396,11 @@ export const orderRouter = createTRPCRouter({
               },
               payment: {
                 create: {
-                  method: wompiConfig?.paymentMethod ?? "cash",
+                  method: wompiConfig.paymentMethod,
                   status: "PENDING",
                   amount: total,
-                  wompiEnvironment: wompiConfig?.environment ?? null,
-                  statusToken: paymentStatusToken
-                    ? digestPaymentStatusToken(paymentStatusToken)
-                    : null,
+                  wompiEnvironment: wompiConfig.environment,
+                  statusToken: digestPaymentStatusToken(paymentStatusToken),
                 },
               },
             },
@@ -411,10 +412,6 @@ export const orderRouter = createTRPCRouter({
               createdAt: true,
               subtotal: true,
               shippingCost: true,
-              shippingCarrier: true,
-              shippingBaseCost: true,
-              shippingMarginPercent: true,
-              shippingWeightGrams: true,
               total: true,
             },
           });
@@ -459,18 +456,15 @@ export const orderRouter = createTRPCRouter({
       return {
         ...order,
         trackingUrl: customerTrackingUrl,
-        paymentMethod: input.paymentMethod,
-        wompiCheckout:
-          wompiConfig && paymentStatusToken
-            ? createWompiCheckoutData({
-                config: wompiConfig,
-                reference: order.id,
-                amount: total,
-                statusToken: paymentStatusToken,
-                customerEmail,
-                customerName: customerName ?? "Cliente",
-              })
-            : null,
+        paymentMethod: wompiConfig.paymentMethod,
+        wompiCheckout: createWompiCheckoutData({
+          config: wompiConfig,
+          reference: order.id,
+          amount: total,
+          statusToken: paymentStatusToken,
+          customerEmail,
+          customerName: customerName ?? "Cliente",
+        }),
       };
     }),
 

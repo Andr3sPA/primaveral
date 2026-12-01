@@ -22,3 +22,12 @@ void test("inventory edit dialog stays within the viewport and scrolls its conte
   assert.match(contentClassName, /max-h-\[90dvh\]/);
   assert.match(contentClassName, /overflow-y-auto/);
 });
+
+void test("inventory edit trigger has a touch-friendly target", async () => {
+  const inventoryPage = await readFile(
+    new URL("../src/app/(administration)/menu/inventory/page.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(inventoryPage, /min-h-11 min-w-11/);
+  assert.match(inventoryPage, /Editar \{product\.name\}/);
+});

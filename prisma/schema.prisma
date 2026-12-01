@@ -203,6 +203,14 @@ model ShippingRate {
   @@index([active, destinationDepartment, destinationMunicipality])
 }
 
+model ShippingSettings {
+  id                        String   @id @default("primary")
+  defaultGarmentWeightGrams Int      @default(500)
+  marginPercent             Int      @default(20)
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
+}
+
 // Estado de una orden
 enum OrderStatus {
   PENDING

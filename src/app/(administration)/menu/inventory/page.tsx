@@ -343,10 +343,11 @@ export default function InventoryPage() {
                         trigger={
                           <button
                             type="button"
-                            className="inline-flex items-center gap-1 text-left font-medium hover:underline"
+                            className="inline-flex min-h-11 min-w-11 items-center gap-2 rounded-md px-2 text-left text-base font-semibold text-[#48235c] hover:bg-[#f5eaf4] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#684281]"
                             aria-label={`Editar ${product.name}`}
                           >
-                            {product.name} <Pencil className="size-3.5" />
+                            <span>Editar {product.name}</span>
+                            <Pencil className="size-4 shrink-0" aria-hidden="true" />
                           </button>
                         }
                       />

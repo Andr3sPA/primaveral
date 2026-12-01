@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { adminProcedure, createTRPCRouter, publicProcedure } from "@/server/api/trpc";
-import { quoteShipping } from "@/server/shipping/shipping";
+import {
+  DEFAULT_SHIPPING_SETTINGS,
+  quoteShipping,
+} from "@/server/shipping/shipping";
 
 const shippingRateFields = z.object({
   destinationMunicipality: z.string().trim().min(2).max(100),
@@ -35,15 +38,21 @@ const quoteInput = z.object({
   department: z.string().trim().min(2).max(100),
 });
 
+const shippingSettingsInput = z.object({
+  defaultGarmentWeightGrams: z.number().int().min(100).max(5000),
+  marginPercent: z.number().int().min(1).max(100),
+});
+
 export const shippingRouter = createTRPCRouter({
   quote: publicProcedure.input(quoteInput).query(async ({ ctx, input }) => {
     const productIds = [...new Set(input.items.map((item) => item.productId))];
-    const [products, rates] = await Promise.all([
+    const [products, rates, settings] = await Promise.all([
       ctx.db.menuItem.findMany({
         where: { id: { in: productIds }, available: true },
         select: { id: true, weightGrams: true },
       }),
       ctx.db.shippingRate.findMany({ where: { active: true } }),
+      ctx.db.shippingSettings.findUnique({ where: { id: "primary" } }),
     ]);
 
     const quote = quoteShipping({
@@ -52,31 +61,34 @@ export const shippingRouter = createTRPCRouter({
       rates,
       municipality: input.municipality,
       department: input.department,
+      settings: settings ?? DEFAULT_SHIPPING_SETTINGS,
     });
     if (!quote.available) return quote;
     return {
       available: true as const,
-      options: quote.options.map(
-        ({
-          id,
-          carrier,
-          originMunicipality,
-          originDepartment,
-          packageWeightGrams,
-          shippingWeightGrams,
-          shippingCost,
-        }) => ({
-          id,
-          carrier,
-          originMunicipality,
-          originDepartment,
-          packageWeightGrams,
-          shippingWeightGrams,
-          shippingCost,
-        }),
-      ),
+      options: quote.options.map(({ id, shippingCost }) => ({
+        id,
+        shippingCost,
+      })),
     };
   }),
+
+  getSettings: adminProcedure.query(async ({ ctx }) => {
+    const settings = await ctx.db.shippingSettings.findUnique({
+      where: { id: "primary" },
+    });
+    return settings ?? { id: "primary", ...DEFAULT_SHIPPING_SETTINGS };
+  }),
+
+  updateSettings: adminProcedure
+    .input(shippingSettingsInput)
+    .mutation(({ ctx, input }) =>
+      ctx.db.shippingSettings.upsert({
+        where: { id: "primary" },
+        create: { id: "primary", ...input },
+        update: input,
+      }),
+    ),
 
   getRates: adminProcedure.query(({ ctx }) =>
     ctx.db.shippingRate.findMany({

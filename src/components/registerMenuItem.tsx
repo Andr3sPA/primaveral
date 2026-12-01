@@ -250,8 +250,9 @@ export default function RegisterMenuItem() {
                   <Input {...field} type="number" min={0} max={100000} />
                 </FormControl>
                 <p className="text-muted-foreground text-xs">
-                  Estima el peso de una unidad de esta prenda. Un peso de 0
-                  deja este producto sin cotización.
+                  Estima el peso de una unidad de esta prenda. Si no lo
+                  conoces, déjalo en 0 para usar el peso predeterminado de la
+                  configuración general de envíos.
                 </p>
                 <FormMessage />
               </FormItem>
