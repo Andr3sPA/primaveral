@@ -10,6 +10,7 @@ import {
   quoteShipping,
   type ProductWeight,
   type ShippingLine,
+  type ShippingQuote,
   type ShippingRate,
   type ShippingSettings,
 } from "@/server/shipping/shipping";
@@ -245,7 +246,7 @@ export async function quoteShippingWithEnvia({
   address?: string;
   postalCode?: string;
   declaredValue: number;
-}) {
+}): Promise<ShippingQuote> {
   const configuredQuote = quoteShipping({
     lines,
     products,
