@@ -1,0 +1,3 @@
+ALTER TABLE "ShippingSettings"
+  ADD COLUMN "defaultPackageWeightGrams" INTEGER NOT NULL DEFAULT 200,
+  ADD COLUMN "fallbackBaseCost" INTEGER NOT NULL DEFAULT 20000;

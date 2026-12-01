@@ -36,9 +36,9 @@ Producción. Esta prueba no se ha ejecutado desde esta sesión.
    Comprueba que la llave pública, el secreto de eventos y el de integridad
    pertenecen al mismo ambiente Sandbox.
 7. Prepara un producto disponible con stock, imagen real, precio de prueba y
-   plazo de entrega definido. El total que muestra el checkout es el de los
-   productos: el costo de envío no está incluido y debe confirmarse antes de
-   despachar. Ten una cuenta administradora verificada para cambiar estados.
+   plazo de entrega definido. El checkout debe separar el subtotal de productos
+   y el envío estimado, sumar ambos en el total y enviar ese total a Wompi. Ten
+   una cuenta administradora verificada para cambiar estados.
 
 **Detente** si el checkout muestra “Producción”, si el destino no es la Preview,
 si Wompi no está en Sandbox o si no puedes confirmar que la base es de prueba.
@@ -50,13 +50,19 @@ No ingreses datos de tarjetas reales. Usa únicamente los datos vigentes de la
 1. Abre la tienda sin iniciar sesión, busca el producto y revisa su imagen,
    precio, disponibilidad y plazo estimado.
 2. Agrégalo al carrito. Confirma la cantidad, el subtotal y la nota sobre el
-   costo de envío. Finaliza como invitado con un correo que puedas consultar y
-   una dirección completa.
+   costo de envío. En el checkout, selecciona el departamento y luego un
+   municipio de Colombia. Finaliza como invitado con un correo que puedas
+   consultar y una dirección completa.
 3. Antes de continuar, confirma que el checkout ofrece **Tarjeta o PSE con
    Wompi Sandbox (pruebas)** habilitado, no muestra opciones de pago al recibir
    y presenta el costo estimado del envío sin mostrar el peso del paquete. Si
    Wompi no está disponible o faltan variables, detente: verifica la
    configuración de esa Preview, vuelve a desplegarla y recarga el checkout.
+   Prueba también un destino sin tarifa específica (por ejemplo, Puerto
+   Carreño, Vichada): debe usar el costo provisional nacional más el margen y
+   marcarlo como estimación provisional, sin bloquear la compra. El precio
+   provisional es configurable en Administración → Envíos y no es una tarifa
+   oficial de Inter Rapidísimo.
 4. Selecciona **Tarjeta o PSE con Wompi Sandbox (pruebas)**. El botón debe decir
    **Preparar pedido y continuar al pago**. Continúa al checkout hospedado de
    Wompi Sandbox y usa allí un método de prueba aprobado de su documentación.
@@ -109,6 +115,10 @@ No ingreses datos de tarjetas reales. Usa únicamente los datos vigentes de la
 - El pago solo cambia a confirmado tras recibir y validar el evento de Wompi; el
   retorno del navegador no lo confirma por sí solo.
 - El pedido conserva el producto, cantidad, precio y plazo que se compraron.
+- Los selectores permiten elegir los 33 departamentos y 1.122 municipios; al
+  cambiar departamento se reinicia el municipio. El costo provisional nacional
+  permite continuar cuando no hay una tarifa específica y el peso nunca se
+  muestra al comprador, también en móvil.
 - El comprador puede consultar el pedido sin sesión mediante enlace de correo o
   número de pedido y correo de compra.
 - El correo de confirmación, cada correo de estado y el correo de pago abren el

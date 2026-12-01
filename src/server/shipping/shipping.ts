@@ -1,3 +1,8 @@
+import {
+  isColombiaDestination,
+  normalizeColombiaDestination,
+} from "@/lib/colombia-locations";
+
 export type ShippingRate = {
   id: string;
   packageWeightGrams: number;
@@ -12,13 +17,19 @@ export type ShippingRate = {
 
 export type ShippingSettings = {
   defaultGarmentWeightGrams: number;
+  defaultPackageWeightGrams: number;
+  fallbackBaseCost: number;
   marginPercent: number;
 };
 
 export const DEFAULT_SHIPPING_SETTINGS: ShippingSettings = {
   defaultGarmentWeightGrams: 500,
+  defaultPackageWeightGrams: 200,
+  fallbackBaseCost: 20000,
   marginPercent: 20,
 };
+
+export const NATIONAL_SHIPPING_ESTIMATE_ID = "national-estimate";
 
 export type ShippingLine = {
   productId: string;
@@ -33,7 +44,7 @@ export type ProductWeight = {
 export type ShippingQuote =
   | {
       available: false;
-      reason: "weight_not_configured" | "no_rate";
+      reason: "weight_not_configured" | "invalid_destination";
     }
   | {
       available: true;
@@ -47,16 +58,9 @@ export type ShippingQuote =
         shippingBaseCost: number;
         shippingMarginPercent: number;
         shippingCost: number;
+        provisional: boolean;
       }>;
     };
-
-export function normalizeLocation(value: string) {
-  return value
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .trim()
-    .toLocaleLowerCase("es-CO");
-}
 
 export function quoteShipping({
   lines,
@@ -73,7 +77,9 @@ export function quoteShipping({
   department: string;
   settings: ShippingSettings;
 }): ShippingQuote {
-  const productsById = new Map(products.map((product) => [product.id, product]));
+  const productsById = new Map(
+    products.map((product) => [product.id, product]),
+  );
   let productWeightGrams = 0;
   for (const line of lines) {
     const product = productsById.get(line.productId);
@@ -91,19 +97,24 @@ export function quoteShipping({
     return { available: false, reason: "weight_not_configured" };
   }
 
-  const destinationMunicipality = normalizeLocation(municipality);
-  const destinationDepartment = normalizeLocation(department);
+  if (!isColombiaDestination(municipality, department)) {
+    return { available: false, reason: "invalid_destination" };
+  }
+  const destination = normalizeColombiaDestination(municipality, department);
   const options = rates
-    .filter(
-      (rate) =>
+    .filter((rate) => {
+      const rateDestination = normalizeColombiaDestination(
+        rate.destinationMunicipality,
+        rate.destinationDepartment,
+      );
+      return (
         rate.active &&
-        normalizeLocation(rate.destinationMunicipality) ===
-          destinationMunicipality &&
-        normalizeLocation(rate.destinationDepartment) ===
-          destinationDepartment &&
+        rateDestination.municipality === destination.municipality &&
+        rateDestination.department === destination.department &&
         productWeightGrams + rate.packageWeightGrams >= rate.minWeightGrams &&
-        productWeightGrams + rate.packageWeightGrams <= rate.maxWeightGrams,
-    )
+        productWeightGrams + rate.packageWeightGrams <= rate.maxWeightGrams
+      );
+    })
     .map((rate) => {
       const shippingCost = Math.ceil(
         rate.cost * (1 + settings.marginPercent / 100),
@@ -122,7 +133,31 @@ export function quoteShipping({
     })
     .sort((first, second) => first.shippingCost - second.shippingCost);
 
-  return options.length
-    ? { available: true, options }
-    : { available: false, reason: "no_rate" };
+  if (options.length) {
+    return {
+      available: true,
+      options: options.map((option) => ({ ...option, provisional: false })),
+    };
+  }
+
+  const packageWeightGrams = settings.defaultPackageWeightGrams;
+  return {
+    available: true,
+    options: [
+      {
+        id: NATIONAL_SHIPPING_ESTIMATE_ID,
+        carrier: "Inter Rapidísimo",
+        originMunicipality: "Medellín",
+        originDepartment: "Antioquia",
+        packageWeightGrams,
+        shippingWeightGrams: productWeightGrams + packageWeightGrams,
+        shippingBaseCost: settings.fallbackBaseCost,
+        shippingMarginPercent: settings.marginPercent,
+        shippingCost: Math.ceil(
+          settings.fallbackBaseCost * (1 + settings.marginPercent / 100),
+        ),
+        provisional: true,
+      },
+    ],
+  };
 }

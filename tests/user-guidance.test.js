@@ -86,8 +86,10 @@ test("checkout requires online payment and does not expose package weight", asyn
   assert.doesNotMatch(source, /contraentrega|Pago al recibir/);
   assert.match(source, /Tarjeta o PSE con Wompi Sandbox/);
   assert.match(source, /!wompiAvailability\.data\?\.available/);
+  assert.match(source, /ColombiaDepartmentSelect/);
+  assert.match(source, /ColombiaMunicipalitySelect/);
   assert.doesNotMatch(source, /shippingWeightGrams|Peso estimado del paquete/);
-  assert.match(source, /<span>Envío estimado<\/span>/);
+  assert.match(source, /Estimación provisional/);
   assert.match(source, /subtotal \+ selectedShippingOption\.shippingCost/);
   assert.match(source, /min-h-12 w-full/);
   assert.match(source, /sm:flex-row/);
@@ -95,6 +97,16 @@ test("checkout requires online payment and does not expose package weight", asyn
   assert.match(source, /getWompiAvailability/);
   assert.match(source, /Confirmo que este pago es real/);
   assert.doesNotMatch(source, /Tarjeta \(próximamente\)/);
+});
+
+test("shipping admin configures a national provisional estimate and Colombian destinations", async () => {
+  const source = await readSource("src/components/admin/shipping-rates.tsx");
+
+  assert.match(source, /fallbackBaseCost/);
+  assert.match(source, /defaultPackageWeightGrams/);
+  assert.match(source, /ColombiaDepartmentSelect/);
+  assert.match(source, /ColombiaMunicipalitySelect/);
+  assert.match(source, /no\s+representa una tarifa oficial/);
 });
 
 test("catalog search and combinable filters have clear accessible names", async () => {

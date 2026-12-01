@@ -12,6 +12,10 @@ import { z } from "zod";
 import { api } from "@/trpc/react";
 import { useCart } from "@/contexts/CartContext";
 import { formatCOP } from "@/lib/format-currency";
+import {
+  ColombiaDepartmentSelect,
+  ColombiaMunicipalitySelect,
+} from "@/components/colombia-location-selects";
 import { Button } from "./ui/button";
 import { Card, CardContent } from "./ui/card";
 import {
@@ -96,12 +100,11 @@ export function Checkout() {
     onSuccess: () => clearCart(),
   });
   const subtotal = getTotalPrice();
-  const selectedShippingOption =
-    shippingQuote.data?.available
-      ? shippingQuote.data.options.find(
-          (option) => option.id === selectedShippingRateId,
-        )
-      : undefined;
+  const selectedShippingOption = shippingQuote.data?.available
+    ? shippingQuote.data.options.find(
+        (option) => option.id === selectedShippingRateId,
+      )
+    : undefined;
   const profile = profileQuery.data;
   const hasSavedAddress = Boolean(
     profile?.address && profile.municipality && profile.department,
@@ -260,7 +263,9 @@ export function Checkout() {
           </p>
           <p className="flex justify-between gap-4 border-t border-[#d9c9df] pt-2 font-semibold">
             <span>Total</span>
-            <span className="store-price">{formatCOP(confirmedOrder.total)}</span>
+            <span className="store-price">
+              {formatCOP(confirmedOrder.total)}
+            </span>
           </p>
         </div>
         {checkout && (
@@ -456,20 +461,22 @@ export function Checkout() {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <FormField
                     control={form.control}
-                    name="municipality"
+                    name="department"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Municipio</FormLabel>
+                        <FormLabel>Departamento</FormLabel>
                         <FormControl>
-                          <Input
-                            {...field}
-                            autoComplete="address-level2"
-                            placeholder="Municipio"
-                            readOnly={
+                          <ColombiaDepartmentSelect
+                            id={field.name}
+                            value={field.value}
+                            required
+                            disabled={
                               isAuthenticated && addressMode === "saved"
                             }
-                            maxLength={100}
-                            className="min-h-11"
+                            onChange={(value) => {
+                              field.onChange(value);
+                              setValue("municipality", "");
+                            }}
                           />
                         </FormControl>
                         <FormMessage />
@@ -478,20 +485,20 @@ export function Checkout() {
                   />
                   <FormField
                     control={form.control}
-                    name="department"
+                    name="municipality"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Departamento</FormLabel>
+                        <FormLabel>Municipio</FormLabel>
                         <FormControl>
-                          <Input
-                            {...field}
-                            autoComplete="address-level1"
-                            placeholder="Departamento"
-                            readOnly={
+                          <ColombiaMunicipalitySelect
+                            id={field.name}
+                            department={department}
+                            value={field.value}
+                            required
+                            disabled={
                               isAuthenticated && addressMode === "saved"
                             }
-                            maxLength={100}
-                            className="min-h-11"
+                            onChange={field.onChange}
                           />
                         </FormControl>
                         <FormMessage />
@@ -636,13 +643,16 @@ export function Checkout() {
                   {!municipality.trim() || !department.trim() ? (
                     <p className="text-sm leading-6 text-[#514060]">
                       Indica municipio y departamento para consultar las
-                      tarifas configuradas.
+                      opciones de envío en Colombia.
                     </p>
                   ) : shippingQuote.data && !shippingQuote.data.available ? (
-                    <p role="status" className="text-sm leading-6 text-[#514060]">
+                    <p
+                      role="status"
+                      className="text-sm leading-6 text-[#514060]"
+                    >
                       {shippingQuote.data.reason === "weight_not_configured"
                         ? "No pudimos calcular el peso de las prendas del pedido."
-                        : "El envío no está disponible para esta dirección y peso hasta que se configure una tarifa real."}
+                        : "No fue posible calcular el envío para esta dirección. Revisa el municipio y el departamento."}
                     </p>
                   ) : shippingQuote.data?.available ? (
                     <fieldset className="space-y-2">
@@ -665,7 +675,11 @@ export function Checkout() {
                             className="mt-1 size-4"
                           />
                           <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3 gap-y-1 text-sm">
-                            <span className="font-medium">Envío estimado</span>
+                            <span className="font-medium">
+                              {option.provisional
+                                ? "Estimación provisional"
+                                : "Envío estimado"}
+                            </span>
                             <span className="store-price">
                               {formatCOP(option.shippingCost)} estimado
                             </span>
