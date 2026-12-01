@@ -59,6 +59,8 @@ export type ShippingQuote =
         shippingMarginPercent: number;
         shippingCost: number;
         provisional: boolean;
+        provider?: "envia";
+        service?: string;
       }>;
     };
 

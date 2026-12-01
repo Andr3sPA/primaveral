@@ -181,6 +181,7 @@ model Order {
   actualShippingWeightGrams Int?
   phone         String?
   address       String
+  postalCode    String?
   municipality  String?
   department    String?
   orderItems    OrderItem[]

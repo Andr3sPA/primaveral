@@ -5,10 +5,8 @@ import {
   createTRPCRouter,
   publicProcedure,
 } from "@/server/api/trpc";
-import {
-  DEFAULT_SHIPPING_SETTINGS,
-  quoteShipping,
-} from "@/server/shipping/shipping";
+import { DEFAULT_SHIPPING_SETTINGS } from "@/server/shipping/shipping";
+import { quoteShippingWithEnvia } from "@/server/shipping/envia";
 
 const shippingRateFields = z.object({
   destinationMunicipality: z.string().trim().min(2).max(100),
@@ -40,6 +38,13 @@ const quoteInput = z.object({
     .min(1),
   municipality: z.string().trim().min(2).max(100),
   department: z.string().trim().min(2).max(100),
+  address: z.string().trim().max(250).optional(),
+  postalCode: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/)
+    .optional()
+    .or(z.literal("")),
 });
 
 const shippingSettingsInput = z.object({
@@ -61,22 +66,36 @@ export const shippingRouter = createTRPCRouter({
       ctx.db.shippingSettings.findUnique({ where: { id: "primary" } }),
     ]);
 
-    const quote = quoteShipping({
+    const quote = await quoteShippingWithEnvia({
       lines: input.items,
       products,
       rates,
       municipality: input.municipality,
       department: input.department,
       settings: settings ?? DEFAULT_SHIPPING_SETTINGS,
+      address: input.address,
+      postalCode: input.postalCode,
     });
     if (!quote.available) return quote;
     return {
       available: true as const,
-      options: quote.options.map(({ id, shippingCost, provisional }) => ({
-        id,
-        shippingCost,
-        provisional,
-      })),
+      options: quote.options.map(
+        ({
+          id,
+          shippingCost,
+          shippingMarginPercent,
+          provisional,
+          provider,
+          service,
+        }) => ({
+          id,
+          shippingCost,
+          shippingMarginPercent,
+          provisional,
+          provider,
+          service,
+        }),
+      ),
     };
   }),
 

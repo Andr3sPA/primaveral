@@ -44,6 +44,20 @@ export const env = createEnv({
     WOMPI_INTEGRIDAD: z.string().min(1).optional(),
     WOMPI_REDIRECT_URL: z.string().url().optional(),
     WOMPI_LIVE_PAYMENTS_ENABLED: z.enum(["true", "false"]).optional(),
+    ENVIA_TOKEN: z.string().min(1).optional(),
+    ENVIA_QUOTES_ENABLED: z.enum(["true", "false"]).optional(),
+    ENVIA_ORIGIN_STREET: z.string().min(4).optional(),
+    ENVIA_ORIGIN_POSTAL_CODE: z
+      .string()
+      .regex(/^\d{6}$/)
+      .optional(),
+    ENVIA_ORIGIN_PHONE: z.string().min(7).optional(),
+    ENVIA_PRICE_UPLIFT_PERCENT: z.coerce
+      .number()
+      .int()
+      .min(30)
+      .max(40)
+      .default(35),
     NODE_ENV: z
       .enum(["development", "test", "production"])
       .default("development"),
@@ -97,6 +111,12 @@ export const env = createEnv({
     WOMPI_INTEGRIDAD: process.env.WOMPI_INTEGRIDAD,
     WOMPI_REDIRECT_URL: process.env.WOMPI_REDIRECT_URL,
     WOMPI_LIVE_PAYMENTS_ENABLED: process.env.WOMPI_LIVE_PAYMENTS_ENABLED,
+    ENVIA_TOKEN: process.env.ENVIA_TOKEN,
+    ENVIA_QUOTES_ENABLED: process.env.ENVIA_QUOTES_ENABLED,
+    ENVIA_ORIGIN_STREET: process.env.ENVIA_ORIGIN_STREET,
+    ENVIA_ORIGIN_POSTAL_CODE: process.env.ENVIA_ORIGIN_POSTAL_CODE,
+    ENVIA_ORIGIN_PHONE: process.env.ENVIA_ORIGIN_PHONE,
+    ENVIA_PRICE_UPLIFT_PERCENT: process.env.ENVIA_PRICE_UPLIFT_PERCENT,
     NODE_ENV: process.env.NODE_ENV,
   },
   /**

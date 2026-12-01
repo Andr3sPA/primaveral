@@ -153,6 +153,12 @@ export default function OrderDetailsDialog({ orderId }: { orderId: string }) {
                   <span className="font-medium">Dirección:</span>{" "}
                   {orderDetails.address}
                 </p>
+                {orderDetails.postalCode && (
+                  <p>
+                    <span className="font-medium">Código postal:</span>{" "}
+                    {orderDetails.postalCode}
+                  </p>
+                )}
                 <p>
                   <span className="font-medium">Municipio:</span>{" "}
                   {orderDetails.municipality ?? "No indicado"}
