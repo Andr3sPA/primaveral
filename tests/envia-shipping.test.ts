@@ -40,8 +40,8 @@ test("Envia Inter Rapidísimo quote receives one uplift and fixed buffer", () =>
     shippingWeightGrams: 700,
     shippingBaseCost: 16940,
     shippingMarginPercent: 40,
-    shippingFixedSurchargeCop: 4000,
-    shippingCost: 27716,
+    shippingFixedSurchargeCop: 2000,
+    shippingCost: 25716,
     provisional: false,
     provider: "envia",
   });
@@ -62,7 +62,7 @@ test("Envia Inter Rapidísimo quote receives one uplift and fixed buffer", () =>
     200,
     40,
   );
-  assert.equal(higherUpliftRate[0]?.shippingCost, 27716);
+  assert.equal(higherUpliftRate[0]?.shippingCost, 25716);
   assert.equal(
     parseEnviaShippingRates(
       {
@@ -135,7 +135,7 @@ test("live quote requests only Inter Rapidísimo and uses the municipality catal
   process.env.ENVIA_ORIGIN_POSTAL_CODE = "050021";
   process.env.ENVIA_ORIGIN_PHONE = "3000000000";
   process.env.ENVIA_PRICE_UPLIFT_PERCENT = "40";
-  process.env.ENVIA_FIXED_SURCHARGE_COP = "4000";
+  process.env.ENVIA_FIXED_SURCHARGE_COP = "2000";
   globalThis.fetch = async (_input, init) => {
     requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
     return new Response(
@@ -168,9 +168,9 @@ test("live quote requests only Inter Rapidísimo and uses the municipality catal
     assert.equal(quote.available, true);
     if (!quote.available) return;
     assert.equal(quote.options[0]?.id, "envia:interrapidisimo:ground_small");
-    assert.equal(quote.options[0]?.shippingCost, 18000);
+    assert.equal(quote.options[0]?.shippingCost, 16000);
     assert.equal(quote.options[0]?.shippingMarginPercent, 40);
-    assert.equal(quote.options[0]?.shippingFixedSurchargeCop, 4000);
+    assert.equal(quote.options[0]?.shippingFixedSurchargeCop, 2000);
     assert.equal(
       (requestBody?.shipment as { carrier?: string } | undefined)?.carrier,
       "interrapidisimo",
@@ -223,7 +223,7 @@ test("Envia failures retain the configured national estimate", async () => {
   process.env.ENVIA_ORIGIN_POSTAL_CODE = "050021";
   process.env.ENVIA_ORIGIN_PHONE = "3000000000";
   process.env.ENVIA_PRICE_UPLIFT_PERCENT = "40";
-  process.env.ENVIA_FIXED_SURCHARGE_COP = "4000";
+  process.env.ENVIA_FIXED_SURCHARGE_COP = "2000";
   globalThis.fetch = async () => {
     fetchCalls += 1;
     throw new Error("test network failure");

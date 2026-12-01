@@ -14,7 +14,7 @@ import {
 } from "@/server/shipping/shipping";
 
 export const ENVIA_PRICE_UPLIFT_DEFAULT = 40;
-export const ENVIA_FIXED_SURCHARGE_COP_DEFAULT = 4000;
+export const ENVIA_FIXED_SURCHARGE_COP_DEFAULT = 2000;
 const ENVIA_FIXED_SURCHARGE_COP_MAX = 20000;
 export const ENVIA_SHIPPING_RATE_ID_PREFIX = "envia:interrapidisimo:";
 
