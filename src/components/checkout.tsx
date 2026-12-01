@@ -481,32 +481,32 @@ export function Checkout() {
                           maxLength={250}
                           className="min-h-24"
                         />
-                        <FormField
-                          control={form.control}
-                          name="postalCode"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Código postal (opcional)</FormLabel>
-                              <FormControl>
-                                <Input
-                                  {...field}
-                                  inputMode="numeric"
-                                  autoComplete="postal-code"
-                                  placeholder="050001"
-                                  maxLength={6}
-                                  className="min-h-11"
-                                />
-                              </FormControl>
-                              <p className="text-sm leading-6 text-[#514060]">
-                                Se necesita para cotizar en tiempo real con
-                                Inter Rapidísimo. Si lo omites, usaremos la
-                                estimación configurada.
-                              </p>
-                              <FormMessage />
-                            </FormItem>
-                          )}
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="postalCode"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Código postal (opcional)</FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          inputMode="numeric"
+                          autoComplete="postal-code"
+                          placeholder="050001"
+                          maxLength={6}
+                          className="min-h-11"
                         />
                       </FormControl>
+                      <p className="text-sm leading-6 text-[#514060]">
+                        Se necesita para cotizar en tiempo real con
+                        Inter Rapidísimo. Si lo omites, usaremos la estimación
+                        configurada.
+                      </p>
                       <FormMessage />
                     </FormItem>
                   )}
