@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { amountInWompiCents } from "../src/server/payments/wompi";
 import {
+  COLOMBIA_DEPARTMENTS,
+  COLOMBIA_MUNICIPALITIES,
+  getMunicipalitiesForDepartment,
+  isColombiaDestination,
+} from "../src/lib/colombia-locations";
+import {
   DEFAULT_SHIPPING_SETTINGS,
+  NATIONAL_SHIPPING_ESTIMATE_ID,
   quoteShipping,
   type ShippingRate,
 } from "../src/server/shipping/shipping";
@@ -55,7 +62,7 @@ test("shipping quote uses synthetic weights, destination and tariff ranges", () 
     ],
     rates,
     municipality: "Bogota",
-    department: "CUNDINAMARCA",
+    department: "Bogotá, D.C.",
     settings: DEFAULT_SHIPPING_SETTINGS,
   });
 
@@ -72,6 +79,7 @@ test("shipping quote uses synthetic weights, destination and tariff ranges", () 
         shippingBaseCost: 9000,
         shippingMarginPercent: 20,
         shippingCost: 10800,
+        provisional: false,
       },
       {
         id: "rate-fast",
@@ -83,12 +91,13 @@ test("shipping quote uses synthetic weights, destination and tariff ranges", () 
         shippingBaseCost: 12000,
         shippingMarginPercent: 20,
         shippingCost: 14400,
+        provisional: false,
       },
     ],
   });
 });
 
-test("shipping quote uses the default garment weight and requires a real rate", () => {
+test("shipping quote uses the default garment weight and a nationwide fallback", () => {
   const missingWeight = quoteShipping({
     lines: [{ productId: "blouse", quantity: 1 }],
     products: [],
@@ -101,8 +110,8 @@ test("shipping quote uses the default garment weight and requires a real rate", 
     lines: [{ productId: "blouse", quantity: 1 }],
     products: [{ id: "blouse", weightGrams: 500 }],
     rates: [],
-    municipality: "Bogotá",
-    department: "Cundinamarca",
+    municipality: "Puerto Carreño",
+    department: "Vichada",
     settings: DEFAULT_SHIPPING_SETTINGS,
   });
 
@@ -110,7 +119,46 @@ test("shipping quote uses the default garment weight and requires a real rate", 
     available: false,
     reason: "weight_not_configured",
   });
-  assert.deepEqual(missingTariff, { available: false, reason: "no_rate" });
+  assert.equal(missingTariff.available, true);
+  if (!missingTariff.available) return;
+  assert.deepEqual(missingTariff.options[0], {
+    id: NATIONAL_SHIPPING_ESTIMATE_ID,
+    carrier: "Inter Rapidísimo",
+    originMunicipality: "Medellín",
+    originDepartment: "Antioquia",
+    packageWeightGrams: 200,
+    shippingWeightGrams: 700,
+    shippingBaseCost: 20000,
+    shippingMarginPercent: 20,
+    shippingCost: 24000,
+    provisional: true,
+  });
+});
+
+test("the national fallback uses configured package weight, base cost and margin", () => {
+  const quote = quoteShipping({
+    lines: [{ productId: "blouse", quantity: 2 }],
+    products: [{ id: "blouse", weightGrams: 0 }],
+    rates: [],
+    municipality: "Puerto Nariño",
+    department: "Amazonas",
+    settings: {
+      defaultGarmentWeightGrams: 450,
+      defaultPackageWeightGrams: 350,
+      fallbackBaseCost: 25000,
+      marginPercent: 28,
+    },
+  });
+
+  assert.equal(quote.available, true);
+  if (!quote.available) return;
+  assert.equal(quote.options[0]?.shippingWeightGrams, 1250);
+  assert.equal(quote.options[0]?.shippingCost, 32000);
+  assert.equal(quote.options[0]?.provisional, true);
+  assert.equal(
+    amountInWompiCents(50000 + quote.options[0]!.shippingCost),
+    8200000,
+  );
 });
 
 test("checkout total and Wompi amount include the selected synthetic shipping fee", () => {
@@ -147,6 +195,7 @@ test("shipping quote applies general garment weight and safety margin", () => {
     municipality: "Bogotá",
     department: "Cundinamarca",
     settings: {
+      ...DEFAULT_SHIPPING_SETTINGS,
       defaultGarmentWeightGrams: 500,
       marginPercent: 25,
     },
@@ -155,4 +204,49 @@ test("shipping quote applies general garment weight and safety margin", () => {
   if (!quote.available) return;
   assert.equal(quote.options[0]?.shippingWeightGrams, 1200);
   assert.equal(quote.options[0]?.shippingCost, 12500);
+  assert.equal(quote.options[0]?.provisional, false);
+});
+
+test("shipping quote rejects destinations outside the Colombia catalog", () => {
+  const quote = quoteShipping({
+    lines: [{ productId: "blouse", quantity: 1 }],
+    products: [{ id: "blouse", weightGrams: 500 }],
+    rates: [],
+    municipality: "Miami",
+    department: "Florida",
+    settings: DEFAULT_SHIPPING_SETTINGS,
+  });
+
+  assert.deepEqual(quote, {
+    available: false,
+    reason: "invalid_destination",
+  });
+});
+
+test("legacy Bogotá and Cundinamarca names match the Bogotá D.C. catalog entry", () => {
+  assert.equal(isColombiaDestination("Bogotá", "Cundinamarca"), true);
+  assert.equal(isColombiaDestination("Bogotá, D.C.", "Bogotá, D.C."), true);
+});
+
+test("location selectors include all Colombian departments and municipalities", () => {
+  assert.equal(COLOMBIA_DEPARTMENTS.length, 33);
+  assert.equal(COLOMBIA_MUNICIPALITIES.length, 1122);
+  assert.ok(
+    getMunicipalitiesForDepartment("Vichada").some(
+      (municipality) => municipality.name === "Puerto Carreño",
+    ),
+  );
+  assert.ok(
+    getMunicipalitiesForDepartment("Amazonas").some(
+      (municipality) => municipality.name === "Leticia",
+    ),
+  );
+  assert.ok(
+    getMunicipalitiesForDepartment("Vaupés").some(
+      (municipality) => municipality.name === "Mitú",
+    ),
+  );
+  assert.equal(isColombiaDestination("Bogota", "Cundinamarca"), true);
+  assert.equal(isColombiaDestination("Puerto Carreño", "Vichada"), true);
+  assert.equal(isColombiaDestination("Miami", "Florida"), false);
 });

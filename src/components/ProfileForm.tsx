@@ -5,6 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/trpc/react";
+import {
+  ColombiaDepartmentSelect,
+  ColombiaMunicipalitySelect,
+} from "@/components/colombia-location-selects";
 
 type ProfileFields = {
   name: string;
@@ -166,34 +170,35 @@ export function ProfileForm() {
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label
-            htmlFor="profile-municipality"
-            className="mb-2 block text-sm font-medium"
-          >
-            Municipio
-          </label>
-          <Input
-            id="profile-municipality"
-            autoComplete="address-level2"
-            maxLength={100}
-            value={fields.municipality}
-            onChange={(event) =>
-              updateField("municipality", event.target.value)
-            }
-          />
-        </div>
-        <div>
-          <label
             htmlFor="profile-department"
             className="mb-2 block text-sm font-medium"
           >
             Departamento
           </label>
-          <Input
+          <ColombiaDepartmentSelect
             id="profile-department"
-            autoComplete="address-level1"
-            maxLength={100}
             value={fields.department}
-            onChange={(event) => updateField("department", event.target.value)}
+            onChange={(value) => {
+              setFields((current) => ({
+                ...current,
+                department: value,
+                municipality: "",
+              }));
+            }}
+          />
+        </div>
+        <div>
+          <label
+            htmlFor="profile-municipality"
+            className="mb-2 block text-sm font-medium"
+          >
+            Municipio
+          </label>
+          <ColombiaMunicipalitySelect
+            id="profile-municipality"
+            department={fields.department}
+            value={fields.municipality}
+            onChange={(value) => updateField("municipality", value)}
           />
         </div>
       </div>

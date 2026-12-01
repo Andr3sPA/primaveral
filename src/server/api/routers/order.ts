@@ -36,6 +36,7 @@ import {
 import { formatCOP } from "@/lib/format-currency";
 import {
   DEFAULT_SHIPPING_SETTINGS,
+  NATIONAL_SHIPPING_ESTIMATE_ID,
   quoteShipping,
 } from "@/server/shipping/shipping";
 
@@ -176,26 +177,31 @@ async function sendCustomerOrderConfirmation({
   });
 }
 
-export const createOrderInputSchema = z.object({
-  items: z
-    .array(
-      z.object({
-        productId: z.string().cuid(),
-        quantity: z.number().int().min(1).max(20),
-      }),
-    )
-    .min(1),
-  address: z.string().trim().min(8).max(250),
-  municipality: z.string().trim().min(2).max(100),
-  department: z.string().trim().min(2).max(100),
-  phone: z.string().trim().max(30).optional(),
-  email: z.string().trim().toLowerCase().email().max(254).optional(),
-  name: z.string().trim().max(100).optional(),
-  saveAddress: z.boolean().default(false),
-  confirmLivePayment: z.boolean().default(false),
-  shippingRateId: z.string().cuid(),
-  quotedShippingCost: z.number().int().positive(),
-}).strict();
+export const createOrderInputSchema = z
+  .object({
+    items: z
+      .array(
+        z.object({
+          productId: z.string().cuid(),
+          quantity: z.number().int().min(1).max(20),
+        }),
+      )
+      .min(1),
+    address: z.string().trim().min(8).max(250),
+    municipality: z.string().trim().min(2).max(100),
+    department: z.string().trim().min(2).max(100),
+    phone: z.string().trim().max(30).optional(),
+    email: z.string().trim().toLowerCase().email().max(254).optional(),
+    name: z.string().trim().max(100).optional(),
+    saveAddress: z.boolean().default(false),
+    confirmLivePayment: z.boolean().default(false),
+    shippingRateId: z
+      .string()
+      .cuid()
+      .or(z.literal(NATIONAL_SHIPPING_ESTIMATE_ID)),
+    quotedShippingCost: z.number().int().positive(),
+  })
+  .strict();
 
 export const orderRouter = createTRPCRouter({
   getWompiAvailability: publicProcedure.query(() => getWompiAvailability()),
@@ -323,23 +329,28 @@ export const orderRouter = createTRPCRouter({
               });
             }
           }
-          const shippingRate = await tx.shippingRate.findUnique({
-            where: { id: input.shippingRateId },
-          });
-          const [currentProducts, shippingSettings] = await Promise.all([
-            tx.menuItem.findMany({
-              where: { id: { in: lines.map((line) => line.product.id) } },
-              select: { id: true, weightGrams: true },
-            }),
-            tx.shippingSettings.findUnique({ where: { id: "primary" } }),
-          ]);
+          const shippingRatesPromise =
+            input.shippingRateId === NATIONAL_SHIPPING_ESTIMATE_ID
+              ? tx.shippingRate.findMany({ where: { active: true } })
+              : tx.shippingRate
+                  .findUnique({ where: { id: input.shippingRateId } })
+                  .then((rate) => (rate ? [rate] : []));
+          const [shippingRates, currentProducts, shippingSettings] =
+            await Promise.all([
+              shippingRatesPromise,
+              tx.menuItem.findMany({
+                where: { id: { in: lines.map((line) => line.product.id) } },
+                select: { id: true, weightGrams: true },
+              }),
+              tx.shippingSettings.findUnique({ where: { id: "primary" } }),
+            ]);
           const quote = quoteShipping({
             lines: lines.map((line) => ({
               productId: line.product.id,
               quantity: line.quantity,
             })),
             products: currentProducts,
-            rates: shippingRate ? [shippingRate] : [],
+            rates: shippingRates,
             municipality: input.municipality,
             department: input.department,
             settings: shippingSettings ?? DEFAULT_SHIPPING_SETTINGS,

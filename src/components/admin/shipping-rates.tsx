@@ -5,6 +5,10 @@ import { toast } from "sonner";
 import type { RouterOutputs } from "@/trpc/react";
 import { api } from "@/trpc/react";
 import { formatCOP } from "@/lib/format-currency";
+import {
+  ColombiaDepartmentSelect,
+  ColombiaMunicipalitySelect,
+} from "@/components/colombia-location-selects";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -39,13 +43,21 @@ function toFields(rate: ShippingRate): RateFields {
 
 function ShippingSettingsForm() {
   const utils = api.useUtils();
-  const { data: settings, isLoading, error } = api.shipping.getSettings.useQuery();
+  const {
+    data: settings,
+    isLoading,
+    error,
+  } = api.shipping.getSettings.useQuery();
   const [defaultWeight, setDefaultWeight] = React.useState<string | null>(null);
+  const [packageWeight, setPackageWeight] = React.useState<string | null>(null);
+  const [fallbackCost, setFallbackCost] = React.useState<string | null>(null);
   const [margin, setMargin] = React.useState<string | null>(null);
   const updateSettings = api.shipping.updateSettings.useMutation({
     onSuccess: async () => {
       toast.success("Configuración general de envíos guardada.");
       setDefaultWeight(null);
+      setPackageWeight(null);
+      setFallbackCost(null);
       setMargin(null);
       await utils.shipping.getSettings.invalidate();
       await utils.shipping.quote.invalidate();
@@ -71,6 +83,10 @@ function ShippingSettingsForm() {
           defaultGarmentWeightGrams: Number(
             defaultWeight ?? settings.defaultGarmentWeightGrams,
           ),
+          defaultPackageWeightGrams: Number(
+            packageWeight ?? settings.defaultPackageWeightGrams,
+          ),
+          fallbackBaseCost: Number(fallbackCost ?? settings.fallbackBaseCost),
           marginPercent: Number(margin ?? settings.marginPercent),
         });
       }}
@@ -93,6 +109,45 @@ function ShippingSettingsForm() {
         <p className="text-muted-foreground text-xs">
           Se aplica solo a prendas sin peso individual y se multiplica por la
           cantidad.
+        </p>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="defaultPackageWeightGrams">
+          Peso predeterminado del empaque (gramos)
+        </Label>
+        <Input
+          id="defaultPackageWeightGrams"
+          type="number"
+          min={0}
+          max={10000}
+          step={50}
+          value={packageWeight ?? settings.defaultPackageWeightGrams}
+          onChange={(event) => setPackageWeight(event.target.value)}
+          required
+          className="min-h-11"
+        />
+        <p className="text-muted-foreground text-xs">
+          Se suma al peso estimado de las prendas para cotizar.
+        </p>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="shippingFallbackBaseCost">
+          Costo base estimado provisional (COP)
+        </Label>
+        <Input
+          id="shippingFallbackBaseCost"
+          type="number"
+          min={1}
+          max={100000000}
+          step={1000}
+          value={fallbackCost ?? settings.fallbackBaseCost}
+          onChange={(event) => setFallbackCost(event.target.value)}
+          required
+          className="min-h-11"
+        />
+        <p className="text-muted-foreground text-xs">
+          Respaldo nacional cuando no hay una tarifa específica configurada; no
+          representa una tarifa oficial de la transportadora.
         </p>
       </div>
       <div className="space-y-1.5">
@@ -136,16 +191,8 @@ function RateForm({
 }) {
   const [fields, setFields] = React.useState(initialValue);
   const formId = React.useId();
-  const updateText = (
-    field: "destinationMunicipality" | "destinationDepartment",
-    value: string,
-  ) => setFields((current) => ({ ...current, [field]: value }));
   const updateNumber = (
-    field:
-      | "packageWeightGrams"
-      | "minWeightGrams"
-      | "maxWeightGrams"
-      | "cost",
+    field: "packageWeightGrams" | "minWeightGrams" | "maxWeightGrams" | "cost",
     value: string,
   ) =>
     setFields((current) => ({
@@ -162,25 +209,37 @@ function RateForm({
         onSubmit(fields);
       }}
     >
-      {(
-        [
-          ["destinationMunicipality", "Municipio de destino"],
-          ["destinationDepartment", "Departamento de destino"],
-        ] as const
-      ).map(([field, label]) => (
-        <div key={field} className="space-y-1.5">
-          <Label htmlFor={`${formId}-${field}`}>{label}</Label>
-          <Input
-            id={`${formId}-${field}`}
-            value={fields[field] || ""}
-            onChange={(event) => updateText(field, event.target.value)}
-            minLength={2}
-            maxLength={100}
-            required
-            className="min-h-11"
-          />
-        </div>
-      ))}
+      <div className="space-y-1.5">
+        <Label htmlFor={`${formId}-destinationDepartment`}>
+          Departamento de destino
+        </Label>
+        <ColombiaDepartmentSelect
+          id={`${formId}-destinationDepartment`}
+          value={fields.destinationDepartment}
+          required
+          onChange={(destinationDepartment) =>
+            setFields((current) => ({
+              ...current,
+              destinationDepartment,
+              destinationMunicipality: "",
+            }))
+          }
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor={`${formId}-destinationMunicipality`}>
+          Municipio de destino
+        </Label>
+        <ColombiaMunicipalitySelect
+          id={`${formId}-destinationMunicipality`}
+          department={fields.destinationDepartment}
+          value={fields.destinationMunicipality}
+          required
+          onChange={(destinationMunicipality) =>
+            setFields((current) => ({ ...current, destinationMunicipality }))
+          }
+        />
+      </div>
       {(
         [
           ["packageWeightGrams", "Peso estimado del empaque (g)", 0, 10000],
@@ -260,9 +319,8 @@ export function ShippingRates() {
         <div>
           <h2 className="text-xl font-semibold">Configuración general</h2>
           <p className="text-muted-foreground mt-1 text-sm leading-6">
-            Define el peso de referencia para cada prenda sin peso propio y el
-            margen aplicado a todas las tarifas. Los valores iniciales son 500
-            g por prenda y 20% de margen; ajústalos a tus productos y costos.
+            Define el peso de las prendas y del empaque, el costo provisional
+            nacional y el margen aplicado a las cotizaciones.
           </p>
         </div>
         <ShippingSettingsForm />
@@ -271,17 +329,15 @@ export function ShippingRates() {
         <div>
           <h2 className="text-xl font-semibold">Añadir tarifa</h2>
           <p className="text-muted-foreground mt-1 text-sm leading-6">
-            Configura tarifas de Inter Rapidísimo desde Medellín. Ingresa el
-            valor real consultado con la transportadora. El margen general
-            protege contra diferencias de peso, empaque y tarifa; se muestra
-            como un precio estimado al cliente. Sin una tarifa configurada no
-            se habilita el pago.
+            Configura tarifas consultadas con la transportadora desde Medellín.
+            Si no hay una tarifa para el destino o el rango de peso, se usará el
+            costo provisional nacional definido arriba más el margen.
           </p>
         </div>
-        <p className="rounded-lg bg-muted p-3 text-sm leading-6">
+        <p className="bg-muted rounded-lg p-3 text-sm leading-6">
           Origen fijo: Medellín, Antioquia · Transportadora: Inter Rapidísimo.
-          El peso cotizado suma el estimado de las prendas y el empaque; los
-          productos sin peso individual usan el predeterminado general.
+          El catálogo cubre los 33 departamentos y 1.122 municipios de Colombia.
+          El peso calculado suma prendas y empaque; no se muestra al comprador.
         </p>
         <RateForm
           initialValue={emptyRate}
@@ -301,8 +357,8 @@ export function ShippingRates() {
         )}
         {rates?.length === 0 && (
           <p className="rounded-xl border border-dashed p-6 text-sm leading-6">
-            Aún no hay tarifas configuradas. El envío no estará disponible
-            durante el checkout hasta registrar costos reales.
+            Aún no hay tarifas específicas. El checkout usará el costo
+            provisional nacional hasta que configures tarifas consultadas.
           </p>
         )}
         {rates?.map((rate) => (
@@ -344,9 +400,7 @@ export function ShippingRates() {
               initialValue={toFields(rate)}
               submitLabel="Guardar cambios"
               saving={updateRate.isPending}
-              onSubmit={(value) =>
-                updateRate.mutate({ id: rate.id, ...value })
-              }
+              onSubmit={(value) => updateRate.mutate({ id: rate.id, ...value })}
             />
           </article>
         ))}

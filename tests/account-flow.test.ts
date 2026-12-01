@@ -325,11 +325,14 @@ function createMemoryDatabase(
               active: true,
             }
           : null,
+      findMany: async () => [],
     },
     shippingSettings: {
       findUnique: async () => ({
         id: "primary",
         defaultGarmentWeightGrams: 500,
+        defaultPackageWeightGrams: 200,
+        fallbackBaseCost: 20000,
         marginPercent: 20,
       }),
     },
@@ -1274,6 +1277,41 @@ test("order input does not accept client-selected payment methods", () => {
     false,
   );
   assert.equal(createOrderInputSchema.safeParse(order).success, true);
+  assert.equal(
+    createOrderInputSchema.safeParse({
+      ...order,
+      shippingRateId: "national-estimate",
+      quotedShippingCost: 24000,
+    }).success,
+    true,
+  );
+});
+
+test("order creation accepts the nationwide provisional shipping estimate", async () => {
+  const { database, orders } = createMemoryDatabase();
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(null, { status: 201 });
+
+  try {
+    const caller = createCaller(createContext(database));
+    const order = await caller.order.createNew({
+      items: [{ productId: "c123456789012345678901234", quantity: 1 }],
+      address: "Calle 10 # 20-30",
+      municipality: "Puerto Carreño",
+      department: "Vichada",
+      email: "customer@example.test",
+      shippingRateId: "national-estimate",
+      quotedShippingCost: 24000,
+    });
+
+    assert.equal(order.shippingCost, 24000);
+    assert.equal(order.total, 24025);
+    assert.equal(order.wompiCheckout?.amountInCents, 2402500);
+    assert.equal(orders[0]?.shippingBaseCost, 20000);
+    assert.equal(orders[0]?.shippingWeightGrams, 700);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test("product names preserve Spanish accents and ñ through API validation", () => {

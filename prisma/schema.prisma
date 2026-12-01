@@ -206,6 +206,8 @@ model ShippingRate {
 model ShippingSettings {
   id                        String   @id @default("primary")
   defaultGarmentWeightGrams Int      @default(500)
+  defaultPackageWeightGrams Int      @default(200)
+  fallbackBaseCost          Int      @default(20000)
   marginPercent             Int      @default(20)
   createdAt                 DateTime @default(now())
   updatedAt                 DateTime @updatedAt

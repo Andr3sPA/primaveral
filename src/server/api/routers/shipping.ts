@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { adminProcedure, createTRPCRouter, publicProcedure } from "@/server/api/trpc";
+import {
+  adminProcedure,
+  createTRPCRouter,
+  publicProcedure,
+} from "@/server/api/trpc";
 import {
   DEFAULT_SHIPPING_SETTINGS,
   quoteShipping,
@@ -40,6 +44,8 @@ const quoteInput = z.object({
 
 const shippingSettingsInput = z.object({
   defaultGarmentWeightGrams: z.number().int().min(100).max(5000),
+  defaultPackageWeightGrams: z.number().int().min(0).max(10000),
+  fallbackBaseCost: z.number().int().min(1).max(100000000),
   marginPercent: z.number().int().min(1).max(100),
 });
 
@@ -66,9 +72,10 @@ export const shippingRouter = createTRPCRouter({
     if (!quote.available) return quote;
     return {
       available: true as const,
-      options: quote.options.map(({ id, shippingCost }) => ({
+      options: quote.options.map(({ id, shippingCost, provisional }) => ({
         id,
         shippingCost,
+        provisional,
       })),
     };
   }),
@@ -103,9 +110,7 @@ export const shippingRouter = createTRPCRouter({
 
   createRate: adminProcedure
     .input(validatedShippingRateFields)
-    .mutation(({ ctx, input }) =>
-      ctx.db.shippingRate.create({ data: input }),
-    ),
+    .mutation(({ ctx, input }) => ctx.db.shippingRate.create({ data: input })),
 
   updateRate: adminProcedure
     .input(

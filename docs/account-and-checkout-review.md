@@ -8,6 +8,7 @@
 - Checkout autenticado con dirección guardada o nueva; el cliente puede guardar la nueva dirección.
 - Compra de invitado sin crear una cuenta. El correo y la dirección, municipio y departamento son obligatorios.
 - Pago en línea por Web Checkout de Wompi; Sandbox/Producción se separan por configuración y la confirmación depende del webhook firmado, no del retorno del navegador. Los pagos contraentrega anteriores permanecen en el historial.
+- Los selectores de dirección cubren los 33 departamentos y 1.122 municipios de Colombia. El envío desde Medellín usa tarifas configuradas cuando coinciden destino y peso; en otros casos se aplica un costo provisional nacional configurable con peso de empaque y margen, sin mostrar pesos al comprador.
 - Seguimiento público sin sesión por número de pedido y correo de compra, además de enlaces privados en los correos de confirmación, pago y cambios de estado.
 
 ## Arquitectura y protecciones
