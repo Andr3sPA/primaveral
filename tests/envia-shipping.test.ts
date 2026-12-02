@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { COLOMBIA_MUNICIPALITIES } from "../src/lib/colombia-locations";
 import {
+  getEnviaDestinationCodes,
   isEnviaShippingRateId,
   parseEnviaShippingRates,
   quoteShippingWithEnvia,
@@ -76,7 +78,54 @@ test("Envia quote parser rejects other currencies and malformed rate IDs", () =>
   );
 });
 
-test("live quote requests only Inter Rapidísimo and uses the municipality catalog", async () => {
+test("Envia destination codes cover major Colombian cities and regions", () => {
+  const destinations = [
+    ["Bogotá, D.C.", "Bogotá, D.C.", "11001000", "DC"],
+    ["Bogotá, D.C.", "Cundinamarca", "11001000", "DC"],
+    ["Medellín", "Antioquia", "05001000", "AN"],
+    ["Cali", "Valle del Cauca", "76001000", "VC"],
+    ["Barranquilla", "Atlántico", "08001000", "AT"],
+    ["Cartagena de Indias", "Bolívar", "13001000", "BL"],
+    ["Bucaramanga", "Santander", "68001000", "SN"],
+    ["Pasto", "Nariño", "52001000", "NA"],
+    ["Leticia", "Amazonas", "91001000", "AM"],
+    ["Quibdó", "Chocó", "27001000", "CH"],
+    ["Riohacha", "La Guajira", "44001000", "LG"],
+    ["Villavicencio", "Meta", "50001000", "ME"],
+    ["Puerto Carreño", "Vichada", "99001000", "VI"],
+    [
+      "San Andrés",
+      "Archipiélago de San Andrés, Providencia y Santa Catalina",
+      "88001000",
+      "SA",
+    ],
+    [
+      "Providencia",
+      "Archipiélago de San Andrés, Providencia y Santa Catalina",
+      "88564000",
+      "SA",
+    ],
+  ] as const;
+
+  for (const [municipality, department, city, state] of destinations) {
+    assert.deepEqual(getEnviaDestinationCodes(municipality, department), {
+      city,
+      state,
+    });
+  }
+  for (const municipality of COLOMBIA_MUNICIPALITIES) {
+    const codes = getEnviaDestinationCodes(
+      municipality.name,
+      municipality.departmentName,
+    );
+    assert.ok(codes);
+    assert.match(codes.city, /^\d{8}$/);
+    assert.match(codes.state, /^[A-Z]{2}$/);
+  }
+  assert.equal(getEnviaDestinationCodes("Bogot", "Cundinamarca"), null);
+});
+
+test("simulated rate requests use Envia department codes without requiring a Colombian postal code", async () => {
   const keys = [
     "ENVIA_QUOTES_ENABLED",
     "ENVIA_TOKEN",
@@ -88,7 +137,7 @@ test("live quote requests only Inter Rapidísimo and uses the municipality catal
     keys.map((key) => [key, process.env[key]]),
   );
   const originalFetch = globalThis.fetch;
-  let requestBody: Record<string, unknown> | undefined;
+  const requestBodies: Record<string, unknown>[] = [];
 
   process.env.ENVIA_QUOTES_ENABLED = "true";
   process.env.ENVIA_TOKEN = "test-token";
@@ -96,9 +145,12 @@ test("live quote requests only Inter Rapidísimo and uses the municipality catal
   process.env.ENVIA_ORIGIN_POSTAL_CODE = "050021";
   process.env.ENVIA_ORIGIN_PHONE = "3000000000";
   globalThis.fetch = async (_input, init) => {
-    requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    requestBodies.push(
+      JSON.parse(String(init?.body)) as Record<string, unknown>,
+    );
     return new Response(
       JSON.stringify({
+        meta: "rate",
         data: [
           {
             carrier: "interRapidisimo",
@@ -113,51 +165,59 @@ test("live quote requests only Inter Rapidísimo and uses the municipality catal
   };
 
   try {
-    const quote = await quoteShippingWithEnvia({
-      lines: [{ productId: "blouse", quantity: 1 }],
-      products: [{ id: "blouse", weightGrams: 500 }],
-      rates: [],
-      municipality: "Bogotá",
-      department: "Cundinamarca",
-      settings: DEFAULT_SHIPPING_SETTINGS,
-      address: "Carrera 10 # 20-30",
-      postalCode: "110111",
-      declaredValue: 25000,
-    });
+    const destinations = [
+      ["Bogotá", "Cundinamarca", "11001000", "DC"],
+      ["Medellín", "Antioquia", "05001000", "AN"],
+      ["Cali", "Valle del Cauca", "76001000", "VC"],
+      ["Barranquilla", "Atlántico", "08001000", "AT"],
+      ["Leticia", "Amazonas", "91001000", "AM"],
+      ["Puerto Carreño", "Vichada", "99001000", "VI"],
+    ] as const;
 
-    assert.equal(quote.available, true);
-    if (!quote.available) return;
-    assert.equal(quote.options[0]?.id, "envia:interrapidisimo:ground_small");
-    assert.equal(quote.options[0]?.shippingCost, 10000);
-    assert.equal(quote.options[0]?.shippingMarginPercent, 0);
-    assert.equal(quote.options[0]?.shippingFixedSurchargeCop, undefined);
-    assert.equal(
-      (
-        (requestBody?.packages as Array<{ declaredValue?: number }> | undefined) ??
-        []
-      )[0]?.declaredValue,
-      25000,
-    );
-    assert.equal(
-      (requestBody?.shipment as { carrier?: string } | undefined)?.carrier,
-      "interrapidisimo",
-    );
-    assert.equal(
-      (
-        requestBody?.destination as
-          | { city?: string; state?: string }
-          | undefined
-      )?.city,
-      "11001000",
-    );
-    assert.equal(
-      (
-        requestBody?.destination as
-          | { city?: string; state?: string }
-          | undefined
-      )?.state,
-      "11",
-    );
+    for (const [municipality, department, city, state] of destinations) {
+      const quote = await quoteShippingWithEnvia({
+        lines: [{ productId: "blouse", quantity: 1 }],
+        products: [{ id: "blouse", weightGrams: 500 }],
+        rates: [],
+        municipality,
+        department,
+        settings: DEFAULT_SHIPPING_SETTINGS,
+        address: "Carrera 10 # 20-30",
+        declaredValue: 25000,
+      });
+
+      assert.equal(quote.available, true);
+      if (!quote.available) continue;
+      assert.equal(quote.options[0]?.id, "envia:interrapidisimo:ground_small");
+      assert.equal(quote.options[0]?.shippingCost, 10000);
+      assert.equal(quote.options[0]?.shippingMarginPercent, 0);
+      assert.equal(quote.options[0]?.shippingFixedSurchargeCop, undefined);
+
+      const requestBody = requestBodies.at(-1);
+      const destination = requestBody?.destination as
+        | { city?: string; state?: string; postalCode?: string }
+        | undefined;
+      const origin = requestBody?.origin as
+        | { city?: string; state?: string }
+        | undefined;
+      assert.equal(destination?.city, city);
+      assert.equal(destination?.state, state);
+      assert.equal(destination?.postalCode, "000");
+      assert.equal(origin?.city, "05001000");
+      assert.equal(origin?.state, "AN");
+      assert.equal(
+        (requestBody?.shipment as { carrier?: string } | undefined)?.carrier,
+        "interrapidisimo",
+      );
+      assert.equal(
+        ((requestBody?.packages as
+          | Array<{ declaredValue?: number }>
+          | undefined) ?? [])[0]?.declaredValue,
+        25000,
+      );
+    }
+
+    assert.equal(requestBodies.length, destinations.length);
   } finally {
     globalThis.fetch = originalFetch;
     for (const key of keys) {
@@ -168,7 +228,63 @@ test("live quote requests only Inter Rapidísimo and uses the municipality catal
   }
 });
 
-test("Envia failures do not invent a nationwide shipping price", async () => {
+test("missing Envia setup or address details is not reported as missing coverage", async () => {
+  const keys = [
+    "ENVIA_QUOTES_ENABLED",
+    "ENVIA_TOKEN",
+    "ENVIA_ORIGIN_STREET",
+    "ENVIA_ORIGIN_POSTAL_CODE",
+    "ENVIA_ORIGIN_PHONE",
+  ] as const;
+  const previous = Object.fromEntries(
+    keys.map((key) => [key, process.env[key]]),
+  );
+  const originalFetch = globalThis.fetch;
+  let fetchCalls = 0;
+  for (const key of keys) delete process.env[key];
+  globalThis.fetch = async () => {
+    fetchCalls += 1;
+    return new Response(null, { status: 500 });
+  };
+
+  try {
+    const baseInput = {
+      lines: [{ productId: "blouse", quantity: 1 }],
+      products: [{ id: "blouse", weightGrams: 500 }],
+      rates: [],
+      municipality: "Bogotá",
+      department: "Cundinamarca",
+      settings: DEFAULT_SHIPPING_SETTINGS,
+      declaredValue: 25000,
+    };
+
+    assert.deepEqual(await quoteShippingWithEnvia(baseInput), {
+      available: false,
+      reason: "quote_provider_not_configured",
+    });
+
+    process.env.ENVIA_QUOTES_ENABLED = "true";
+    process.env.ENVIA_TOKEN = "test-token";
+    process.env.ENVIA_ORIGIN_STREET = "Carrera 52 # 50-55";
+    process.env.ENVIA_ORIGIN_POSTAL_CODE = "050021";
+    process.env.ENVIA_ORIGIN_PHONE = "3000000000";
+
+    assert.deepEqual(await quoteShippingWithEnvia(baseInput), {
+      available: false,
+      reason: "quote_details_required",
+    });
+    assert.equal(fetchCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const key of keys) {
+      const value = previous[key];
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
+
+test("Envia HTTP 200 error responses do not masquerade as an uncovered destination", async () => {
   const keys = [
     "ENVIA_QUOTES_ENABLED",
     "ENVIA_TOKEN",
@@ -181,6 +297,7 @@ test("Envia failures do not invent a nationwide shipping price", async () => {
   );
   const originalFetch = globalThis.fetch;
   const originalWarn = console.warn;
+  const warnings: string[] = [];
   let fetchCalls = 0;
   process.env.ENVIA_QUOTES_ENABLED = "true";
   process.env.ENVIA_TOKEN = "test-token";
@@ -189,9 +306,17 @@ test("Envia failures do not invent a nationwide shipping price", async () => {
   process.env.ENVIA_ORIGIN_PHONE = "3000000000";
   globalThis.fetch = async () => {
     fetchCalls += 1;
-    throw new Error("test network failure");
+    return new Response(
+      JSON.stringify({
+        meta: "error",
+        error: { code: 400, message: "Invalid department code" },
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
   };
-  console.warn = () => {};
+  console.warn = (...messages) => {
+    warnings.push(messages.join(" "));
+  };
 
   try {
     const quote = await quoteShippingWithEnvia({
@@ -211,6 +336,10 @@ test("Envia failures do not invent a nationwide shipping price", async () => {
       reason: "rate_unavailable",
     });
     assert.equal(fetchCalls, 1);
+    assert.match(
+      warnings[0] ?? "",
+      /Envia rejected the Inter Rapidísimo rate request/,
+    );
   } finally {
     globalThis.fetch = originalFetch;
     console.warn = originalWarn;

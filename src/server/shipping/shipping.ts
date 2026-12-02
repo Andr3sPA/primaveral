@@ -68,7 +68,12 @@ export function calculateProductWeightGrams({
 export type ShippingQuote =
   | {
       available: false;
-      reason: "weight_not_configured" | "invalid_destination" | "rate_unavailable";
+      reason:
+        | "weight_not_configured"
+        | "invalid_destination"
+        | "rate_unavailable"
+        | "quote_details_required"
+        | "quote_provider_not_configured";
     }
   | {
       available: true;

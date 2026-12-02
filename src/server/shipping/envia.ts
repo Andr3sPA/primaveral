@@ -30,6 +30,42 @@ const responseSchema = z.object({
   ),
 });
 
+const ENVIA_DEPARTMENT_CODES: Record<string, string> = {
+  "05": "AN",
+  "08": "AT",
+  "11": "DC",
+  "13": "BL",
+  "15": "BY",
+  "17": "CL",
+  "18": "CA",
+  "19": "CU",
+  "20": "CE",
+  "23": "CO",
+  "25": "CN",
+  "27": "CH",
+  "41": "HU",
+  "44": "LG",
+  "47": "MA",
+  "50": "ME",
+  "52": "NA",
+  "54": "NS",
+  "63": "QU",
+  "66": "RI",
+  "68": "SN",
+  "70": "SU",
+  "73": "TO",
+  "76": "VC",
+  "81": "AR",
+  "85": "CS",
+  "86": "PU",
+  "88": "SA",
+  "91": "AM",
+  "94": "GU",
+  "95": "GA",
+  "97": "VA",
+  "99": "VI",
+};
+
 export function isEnviaShippingRateId(id: string) {
   return /^envia:interrapidisimo:[a-z0-9_-]+$/.test(id);
 }
@@ -99,7 +135,10 @@ function readConfiguration() {
   };
 }
 
-function getDestinationCodes(municipalityName: string, departmentName: string) {
+export function getEnviaDestinationCodes(
+  municipalityName: string,
+  departmentName: string,
+) {
   const destination = normalizeColombiaDestination(
     municipalityName,
     departmentName,
@@ -120,11 +159,8 @@ function getDestinationCodes(municipalityName: string, departmentName: string) {
     (entry) => entry.id === municipality.departmentId,
   );
   const municipalityCode = municipality.id.slice(2);
-  const departmentCode = department?.id.slice(2);
-  if (
-    !/^\d{5}$/.test(municipalityCode) ||
-    !/^\d{2}$/.test(departmentCode ?? "")
-  ) {
+  const departmentCode = ENVIA_DEPARTMENT_CODES[department?.id.slice(2) ?? ""];
+  if (!/^\d{5}$/.test(municipalityCode) || !departmentCode) {
     return null;
   }
 
@@ -159,7 +195,7 @@ async function requestEnviaRates({
   originPostalCode: string;
   originPhone: string;
 }) {
-  const destinationCodes = getDestinationCodes(municipality, department);
+  const destinationCodes = getEnviaDestinationCodes(municipality, department);
   if (!destinationCodes) return [];
 
   try {
@@ -176,7 +212,7 @@ async function requestEnviaRates({
           phone: originPhone,
           street: originStreet,
           city: "05001000",
-          state: "05",
+          state: "AN",
           country: "CO",
           postalCode: originPostalCode,
         },
@@ -187,7 +223,7 @@ async function requestEnviaRates({
           city: destinationCodes.city,
           state: destinationCodes.state,
           country: "CO",
-          postalCode,
+          postalCode: postalCode || "000",
         },
         packages: [
           {
@@ -207,8 +243,18 @@ async function requestEnviaRates({
     });
 
     if (!response.ok) throw new Error("Envia returned a non-success status.");
+    const responseBody: unknown = await response.json();
+    if (
+      typeof responseBody === "object" &&
+      responseBody !== null &&
+      "meta" in responseBody &&
+      responseBody.meta === "error"
+    ) {
+      console.warn("Envia rejected the Inter Rapidísimo rate request.");
+      return [];
+    }
     const rates = parseEnviaShippingRates(
-      await response.json(),
+      responseBody,
       shippingWeightGrams,
       packageWeightGrams,
     );
@@ -219,9 +265,7 @@ async function requestEnviaRates({
     }
     return rates;
   } catch {
-    console.warn(
-      "Envia quote request failed; no Envia price is available.",
-    );
+    console.warn("Envia quote request failed; no Envia price is available.");
     return [];
   }
 }
@@ -257,16 +301,25 @@ export async function quoteShippingWithEnvia({
   });
   const configuration = readConfiguration();
   if (
-    (!configuredQuote.available &&
-      configuredQuote.reason !== "rate_unavailable") ||
-    !configuration ||
-    !address ||
-    address.trim().length < 8 ||
-    !postalCode ||
-    !/^\d{6}$/.test(postalCode) ||
-    !Number.isSafeInteger(declaredValue) ||
-    declaredValue <= 0
+    !configuredQuote.available &&
+    configuredQuote.reason !== "rate_unavailable"
   ) {
+    return configuredQuote;
+  }
+
+  if (!configuration) {
+    return configuredQuote.available
+      ? configuredQuote
+      : { available: false, reason: "quote_provider_not_configured" };
+  }
+
+  if (!address || address.trim().length < 8) {
+    return configuredQuote.available
+      ? configuredQuote
+      : { available: false, reason: "quote_details_required" };
+  }
+
+  if (!Number.isSafeInteger(declaredValue) || declaredValue < 0) {
     return configuredQuote;
   }
 
@@ -285,7 +338,7 @@ export async function quoteShippingWithEnvia({
     address: address.trim(),
     municipality,
     department,
-    postalCode,
+    postalCode: postalCode && /^\d{6}$/.test(postalCode) ? postalCode : "000",
     declaredValue,
     shippingWeightGrams,
     packageWeightGrams: settings.defaultPackageWeightGrams,

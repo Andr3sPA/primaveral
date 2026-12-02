@@ -185,8 +185,7 @@ export function Checkout() {
     if (!isAuthenticated && (values.phone?.trim().length ?? 0) < 7) {
       setError("phone", {
         type: "required",
-        message:
-          "El teléfono móvil es obligatorio para comprar como invitado.",
+        message: "El teléfono móvil es obligatorio para comprar como invitado.",
       });
       return;
     }
@@ -510,13 +509,46 @@ export function Checkout() {
                 </p>
               </div>
               {shippingQuote.data?.available === false &&
+                shippingQuote.data.reason === "invalid_destination" && (
+                  <p
+                    role="status"
+                    className="mt-4 text-sm leading-6 text-[#514060]"
+                  >
+                    Selecciona el municipio y departamento exactos de las listas
+                    para consultar el envío.
+                  </p>
+                )}
+              {shippingQuote.data?.available === false &&
+                shippingQuote.data.reason === "quote_details_required" && (
+                  <p
+                    role="status"
+                    className="mt-4 text-sm leading-6 text-[#514060]"
+                  >
+                    Completa la dirección para consultar el envío. El código
+                    postal es opcional.
+                  </p>
+                )}
+              {shippingQuote.data?.available === false &&
+                shippingQuote.data.reason ===
+                  "quote_provider_not_configured" && (
+                  <p
+                    role="status"
+                    className="mt-4 text-sm leading-6 text-[#514060]"
+                  >
+                    La cotización automática no está habilitada en este momento.
+                    Confirma el costo con Primaveral antes de comprar; esto no
+                    significa que la transportadora no tenga cobertura.
+                  </p>
+                )}
+              {shippingQuote.data?.available === false &&
                 shippingQuote.data.reason === "rate_unavailable" && (
                   <p
                     role="status"
                     className="mt-4 text-sm leading-6 text-[#514060]"
                   >
-                    No hay una tarifa disponible para este destino y peso.
-                    Consulta el envío con Primaveral antes de comprar.
+                    No pudimos verificar una tarifa para esta ruta y peso. Esto
+                    no confirma que la transportadora no tenga cobertura.
+                    Confirma el costo con Primaveral antes de comprar.
                   </p>
                 )}
               {shippingQuote.isError && (
@@ -650,6 +682,10 @@ export function Checkout() {
                           className="min-h-11"
                         />
                       </FormControl>
+                      <p className="text-muted-foreground text-xs">
+                        En Colombia, la cotización usa el municipio
+                        seleccionado.
+                      </p>
                       <FormMessage />
                     </FormItem>
                   )}

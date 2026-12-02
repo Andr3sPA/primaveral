@@ -58,11 +58,12 @@ No ingreses datos de tarjetas reales. Usa únicamente los datos vigentes de la
    y presenta el costo estimado del envío sin mostrar el peso del paquete. Si
    Wompi no está disponible o faltan variables, detente: verifica la
    configuración de esa Preview, vuelve a desplegarla y recarga el checkout.
-   Prueba también un destino sin tarifa específica (por ejemplo, Puerto
-   Carreño, Vichada): si Envia no devuelve una cotización verificable, el
-   checkout debe indicar que no hay tarifa disponible y no permitir completar
-   la compra con un costo inventado. Para el invitado, confirma que correo y
-   teléfono móvil son obligatorios.
+   Prueba Bogotá y al menos un destino de otra región. Completa la dirección;
+   el código postal colombiano es opcional. Si no se verifica una cotización,
+   el checkout debe decir que no pudo confirmar el precio, no que la
+   transportadora carezca de cobertura, y no permitir completar la compra con
+   un costo inventado. Para el invitado, confirma que correo y teléfono móvil
+   son obligatorios.
 4. Selecciona **Tarjeta o PSE con Wompi Sandbox (pruebas)**. El botón debe decir
    **Preparar pedido y continuar al pago**. Continúa al checkout hospedado de
    Wompi Sandbox y usa allí un método de prueba aprobado de su documentación.
