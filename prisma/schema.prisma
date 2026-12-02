@@ -176,6 +176,7 @@ model Order {
   shippingCarrier String?
   shippingBaseCost Float   @default(0)
   shippingMarginPercent Int @default(20)
+  shippingFixedSurchargeCop Int @default(0)
   shippingWeightGrams Int   @default(0)
   actualShippingCost Float?
   actualShippingWeightGrams Int?

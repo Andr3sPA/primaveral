@@ -81,9 +81,7 @@ export default function OrderDetailsDialog({ orderId }: { orderId: string }) {
   React.useEffect(() => {
     if (orderDetails) {
       setSelectedStatus(orderDetails.status);
-      setActualShippingCost(
-        orderDetails.actualShippingCost?.toString() ?? "",
-      );
+      setActualShippingCost(orderDetails.actualShippingCost?.toString() ?? "");
       setActualShippingWeightGrams(
         orderDetails.actualShippingWeightGrams?.toString() ?? "",
       );
@@ -210,7 +208,8 @@ export default function OrderDetailsDialog({ orderId }: { orderId: string }) {
                   <p className="text-muted-foreground text-sm">
                     Estimado: {orderDetails.shippingWeightGrams} g, tarifa base{" "}
                     {formatCOP(orderDetails.shippingBaseCost)} + margen{" "}
-                    {orderDetails.shippingMarginPercent}%.
+                    {orderDetails.shippingMarginPercent}% + ajuste fijo{" "}
+                    {formatCOP(orderDetails.shippingFixedSurchargeCop)}.
                   </p>
                   {orderDetails.actualShippingCost !== null && (
                     <p className="text-sm">

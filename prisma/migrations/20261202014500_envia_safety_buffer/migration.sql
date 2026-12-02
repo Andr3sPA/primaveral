@@ -1,0 +1,2 @@
+ALTER TABLE "Order"
+ADD COLUMN "shippingFixedSurchargeCop" INTEGER NOT NULL DEFAULT 0;
