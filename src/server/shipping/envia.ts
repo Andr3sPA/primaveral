@@ -16,6 +16,7 @@ import {
 } from "@/server/shipping/shipping";
 
 export const ENVIA_SHIPPING_RATE_ID_PREFIX = "envia:interrapidisimo:";
+export const ENVIA_QUOTE_SAFETY_BUFFER_COP = 2000;
 
 const responseSchema = z.object({
   data: z.array(
@@ -90,6 +91,7 @@ export function parseEnviaShippingRates(
     }
 
     const shippingBaseCost = Math.ceil(rate.totalPrice);
+    const shippingFixedSurchargeCop = ENVIA_QUOTE_SAFETY_BUFFER_COP;
     return [
       {
         id: `${ENVIA_SHIPPING_RATE_ID_PREFIX}${serviceId}`,
@@ -101,7 +103,8 @@ export function parseEnviaShippingRates(
         shippingWeightGrams,
         shippingBaseCost,
         shippingMarginPercent: 0,
-        shippingCost: shippingBaseCost,
+        shippingFixedSurchargeCop,
+        shippingCost: shippingBaseCost + shippingFixedSurchargeCop,
         provisional: false,
         provider: "envia" as const,
       },

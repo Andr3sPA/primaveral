@@ -9,14 +9,14 @@ import {
 } from "../src/server/shipping/envia";
 import { DEFAULT_SHIPPING_SETTINGS } from "../src/server/shipping/shipping";
 
-test("Envia Inter Rapidísimo quote passes through the returned price", () => {
+test("Envia Inter Rapidísimo quote rounds COP and adds the fixed safety buffer", () => {
   const rates = parseEnviaShippingRates(
     {
       data: [
         {
           carrier: "interRapidisimo",
           service: "ground_small",
-          totalPrice: 16940,
+          totalPrice: 16940.25,
           currency: "COP",
         },
         {
@@ -40,9 +40,10 @@ test("Envia Inter Rapidísimo quote passes through the returned price", () => {
     originDepartment: "Antioquia",
     packageWeightGrams: 200,
     shippingWeightGrams: 700,
-    shippingBaseCost: 16940,
+    shippingBaseCost: 16941,
     shippingMarginPercent: 0,
-    shippingCost: 16940,
+    shippingFixedSurchargeCop: 2000,
+    shippingCost: 18941,
     provisional: false,
     provider: "envia",
   });
@@ -177,7 +178,7 @@ test("simulated rate requests use Envia department codes without requiring a Col
     for (const [municipality, department, city, state] of destinations) {
       const quote = await quoteShippingWithEnvia({
         lines: [{ productId: "blouse", quantity: 1 }],
-        products: [{ id: "blouse", weightGrams: 500 }],
+        products: [{ id: "blouse", weightGrams: 1250 }],
         rates: [],
         municipality,
         department,
@@ -189,9 +190,10 @@ test("simulated rate requests use Envia department codes without requiring a Col
       assert.equal(quote.available, true);
       if (!quote.available) continue;
       assert.equal(quote.options[0]?.id, "envia:interrapidisimo:ground_small");
-      assert.equal(quote.options[0]?.shippingCost, 10000);
+      assert.equal(quote.options[0]?.shippingBaseCost, 10000);
+      assert.equal(quote.options[0]?.shippingCost, 12000);
       assert.equal(quote.options[0]?.shippingMarginPercent, 0);
-      assert.equal(quote.options[0]?.shippingFixedSurchargeCop, undefined);
+      assert.equal(quote.options[0]?.shippingFixedSurchargeCop, 2000);
 
       const requestBody = requestBodies.at(-1);
       const destination = requestBody?.destination as
@@ -211,10 +213,40 @@ test("simulated rate requests use Envia department codes without requiring a Col
       );
       assert.equal(
         ((requestBody?.packages as
-          | Array<{ declaredValue?: number }>
+          | Array<{
+              declaredValue?: number;
+              weight?: number;
+              weightUnit?: string;
+              lengthUnit?: string;
+              dimensions?: {
+                length?: number;
+                width?: number;
+                height?: number;
+              };
+            }>
           | undefined) ?? [])[0]?.declaredValue,
         25000,
       );
+      const packageDetails = ((requestBody?.packages as
+        | Array<{
+            weight?: number;
+            weightUnit?: string;
+            lengthUnit?: string;
+            dimensions?: {
+              length?: number;
+              width?: number;
+              height?: number;
+            };
+          }>
+        | undefined) ?? [])[0];
+      assert.equal(packageDetails?.weight, 1.45);
+      assert.equal(packageDetails?.weightUnit, "KG");
+      assert.equal(packageDetails?.lengthUnit, "CM");
+      assert.deepEqual(packageDetails?.dimensions, {
+        length: 30,
+        width: 20,
+        height: 10,
+      });
     }
 
     assert.equal(requestBodies.length, destinations.length);

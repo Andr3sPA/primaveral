@@ -450,6 +450,8 @@ export const orderRouter = createTRPCRouter({
               shippingCarrier,
               shippingBaseCost: selectedRate.shippingBaseCost,
               shippingMarginPercent: selectedRate.shippingMarginPercent,
+              shippingFixedSurchargeCop:
+                selectedRate.shippingFixedSurchargeCop ?? 0,
               shippingWeightGrams: selectedRate.shippingWeightGrams,
               total,
               orderItems: {
