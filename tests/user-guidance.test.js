@@ -89,10 +89,13 @@ test("checkout requires online payment and does not expose package weight", asyn
   assert.match(source, /ColombiaDepartmentSelect/);
   assert.match(source, /ColombiaMunicipalitySelect/);
   assert.doesNotMatch(source, /shippingWeightGrams|Peso estimado del paquete/);
-  assert.match(source, /no confirma que la transportadora no tenga cobertura/i);
-  assert.match(source, /La cotización automática no está habilitada/);
-  assert.match(source, /Completa la dirección para consultar el envío/);
-  assert.match(source, /postal es opcional/);
+  assert.match(source, /No pudimos calcular el costo de envío/);
+  assert.match(source, /no significa que la transportadora no llegue/i);
+  assert.match(source, /Consultar costo por WhatsApp/);
+  assert.match(source, /createShippingQuoteSupportWhatsAppUrl/);
+  assert.match(source, /shippingQuoteUnavailable/);
+  assert.match(source, /!shippingQuote\.data\?\.available/);
+  assert.match(source, /shippingQuote\.isError/);
   assert.match(source, /required={!isAuthenticated}/);
   assert.match(source, /subtotal \+ selectedShippingOption\.shippingCost/);
   assert.match(source, /min-h-12 w-full/);

@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   createAvailabilityWhatsAppUrl,
   createOrderSupportWhatsAppUrl,
+  createShippingQuoteSupportWhatsAppUrl,
 } from "../src/lib/social-links";
 import { getProductImages } from "../src/lib/product-images";
 import {
@@ -72,6 +73,25 @@ test("order support link shares useful order context through the existing WhatsA
   assert.match(message, /Total: \$ 180\.000/);
   assert.match(message, /¿Me pueden ayudar, por favor\?/);
   assert.doesNotMatch(message, /reembolso|devolución/i);
+});
+
+test("shipping quote support link shares the selected destination through WhatsApp", () => {
+  const url = new URL(
+    createShippingQuoteSupportWhatsAppUrl({
+      municipality: "Bogotá\nOtra instrucción",
+      department: "Bogotá D.C.",
+    }),
+  );
+  const message = url.searchParams.get("text") ?? "";
+
+  assert.equal(
+    url.origin + url.pathname,
+    "https://api.whatsapp.com/message/L4SSJI6CVEXJL1",
+  );
+  assert.match(message, /no pude calcular el costo de envío/i);
+  assert.match(message, /Municipio: Bogotá Otra instrucción\nDepartamento:/);
+  assert.match(message, /Departamento: Bogotá D\.C\.\n/);
+  assert.match(message, /confirmar el valor antes de pagar/);
 });
 
 test("product gallery keeps old single-image products compatible", () => {

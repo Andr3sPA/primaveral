@@ -1,6 +1,25 @@
 export const WHATSAPP_CHAT_URL =
   "https://api.whatsapp.com/message/L4SSJI6CVEXJL1?autoload=1&app_absent=0";
 
+export function createShippingQuoteSupportWhatsAppUrl({
+  municipality,
+  department,
+}: {
+  municipality: string;
+  department: string;
+}) {
+  const clean = (value: string) => value.replace(/[\r\n\t]+/g, " ").trim();
+  const details = [
+    "Hola, no pude calcular el costo de envío de mi pedido en Primaveral.",
+    `Municipio: ${clean(municipality)}`,
+    `Departamento: ${clean(department)}`,
+    "¿Me ayudan a confirmar el valor antes de pagar?",
+  ].join("\n");
+  const url = new URL(WHATSAPP_CHAT_URL);
+  url.searchParams.set("text", details);
+  return url.toString();
+}
+
 export function createAvailabilityWhatsAppUrl({
   productName,
   productUrl,
