@@ -12,6 +12,7 @@ import { z } from "zod";
 import { api } from "@/trpc/react";
 import { useCart } from "@/contexts/CartContext";
 import { formatCOP } from "@/lib/format-currency";
+import { createShippingQuoteSupportWhatsAppUrl } from "@/lib/social-links";
 import {
   ColombiaDepartmentSelect,
   ColombiaMunicipalitySelect,
@@ -124,11 +125,25 @@ export function Checkout() {
     onSuccess: () => clearCart(),
   });
   const subtotal = getTotalPrice();
-  const selectedShippingOption = shippingQuote.data?.available
+  const selectedShippingOption =
+    !quoteIsDebouncing &&
+    !shippingQuote.isFetching &&
+    !shippingQuote.isError &&
+    shippingQuote.data?.available
     ? shippingQuote.data.options.find(
         (option) => option.id === selectedShippingRateId,
       )
     : undefined;
+  const shippingQuoteUnavailable =
+    items.length > 0 &&
+    municipality.trim().length >= 2 &&
+    department.trim().length >= 2 &&
+    !quoteIsDebouncing &&
+    !shippingQuote.isFetching &&
+    (shippingQuote.isError ||
+      shippingQuote.data?.available === false ||
+      (shippingQuote.data?.available &&
+        shippingQuote.data.options.length === 0));
   const profile = profileQuery.data;
   const hasSavedAddress = Boolean(
     profile?.address && profile.municipality && profile.department,
@@ -494,7 +509,7 @@ export function Checkout() {
                       ? formatCOP(selectedShippingOption.shippingCost)
                       : quoteIsDebouncing || shippingQuote.isFetching
                         ? "Calculando..."
-                        : "No disponible"}
+                        : "Por confirmar"}
                   </span>
                 </p>
                 <p className="flex justify-between gap-3 border-t border-[#e7dbea] pt-2 text-lg font-semibold">
@@ -504,53 +519,39 @@ export function Checkout() {
                       ? formatCOP(
                           subtotal + selectedShippingOption.shippingCost,
                         )
-                      : "No disponible"}
+                      : "Por confirmar"}
                   </span>
                 </p>
               </div>
-              {shippingQuote.data?.available === false &&
-                shippingQuote.data.reason === "invalid_destination" && (
-                  <p
-                    role="status"
-                    className="mt-4 text-sm leading-6 text-[#514060]"
-                  >
-                    Selecciona el municipio y departamento exactos de las listas
-                    para consultar el envío.
+              {shippingQuoteUnavailable && (
+                <div
+                  role="status"
+                  className="mt-4 space-y-3 rounded-lg bg-[#fbf6fa] p-4 text-sm leading-6 text-[#514060]"
+                >
+                  <p>
+                    No pudimos calcular el costo de envío con los datos
+                    actuales. Esto no significa que la transportadora no llegue
+                    a tu municipio. Escríbenos para confirmar el costo antes de
+                    pagar.
                   </p>
-                )}
-              {shippingQuote.data?.available === false &&
-                shippingQuote.data.reason === "quote_details_required" && (
-                  <p
-                    role="status"
-                    className="mt-4 text-sm leading-6 text-[#514060]"
+                  <Button
+                    asChild
+                    variant="outline"
+                    className="min-h-11 w-full whitespace-normal text-base sm:w-auto"
                   >
-                    Completa la dirección para consultar el envío. El código
-                    postal es opcional.
-                  </p>
-                )}
-              {shippingQuote.data?.available === false &&
-                shippingQuote.data.reason ===
-                  "quote_provider_not_configured" && (
-                  <p
-                    role="status"
-                    className="mt-4 text-sm leading-6 text-[#514060]"
-                  >
-                    La cotización automática no está habilitada en este momento.
-                    Confirma el costo con Primaveral antes de comprar; esto no
-                    significa que la transportadora no tenga cobertura.
-                  </p>
-                )}
-              {shippingQuote.data?.available === false &&
-                shippingQuote.data.reason === "rate_unavailable" && (
-                  <p
-                    role="status"
-                    className="mt-4 text-sm leading-6 text-[#514060]"
-                  >
-                    No pudimos verificar una tarifa para esta ruta y peso. Esto
-                    no confirma que la transportadora no tenga cobertura.
-                    Confirma el costo con Primaveral antes de comprar.
-                  </p>
-                )}
+                    <a
+                      href={createShippingQuoteSupportWhatsAppUrl({
+                        municipality,
+                        department,
+                      })}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Consultar costo por WhatsApp
+                    </a>
+                  </Button>
+                </div>
+              )}
               {shippingQuote.isError && (
                 <Button
                   type="button"
