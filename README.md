@@ -24,7 +24,7 @@ Tienda de ropa bordada construida sobre el proyecto base de restaurante. Mantien
 - Autenticación con roles `CLIENT`, `EMPLOYEE` y `ADMIN`; el acceso con Google requiere correo verificado y conserva los datos de perfil ya guardados.
 - Panel administrativo en `/admin` con accesos a inventario, alta de productos, pedidos y métricas.
 - Cada producto pertenece a Bordados (con un subgrupo obligatorio: Blusas, Vestidos, Faldas, Guayaberas, Conjuntos, Niños o Niñas) o a No bordados (sin subgrupo). La clasificación se administra al crear o editar productos.
-- Productos con tallas, colores, imagen, precio, stock y disponibilidad.
+- Productos con tallas, colores, imagen, precio opcional, stock y disponibilidad. Si el precio no está publicado, la tienda invita a consultarlo por WhatsApp e incluye el producto exacto en el mensaje; estos productos no se pueden comprar en línea.
 - Cada producto puede marcarse como `Envío inmediato` o `Traer por encargo`. El administrador configura el plazo en días calendario (de 0 a 365, incluidos plazos de 30 días o más); se muestra en la ficha, bolsa y checkout, y se guarda como una copia en cada pedido para que cambios posteriores al producto no alteren pedidos existentes.
 
 ### Pagos Wompi: Sandbox y Producción

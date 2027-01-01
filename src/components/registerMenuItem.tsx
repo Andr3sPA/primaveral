@@ -36,7 +36,14 @@ const schema = z
         "NINAS",
       ])
       .nullable(),
-    price: z.coerce.number().positive(),
+    price: z
+      .string()
+      .refine(
+        (value) =>
+          value.trim() === "" ||
+          (Number.isFinite(Number(value)) && Number(value) > 0),
+        "El precio debe ser mayor a cero o déjalo vacío para consultar.",
+      ),
     stock: z.coerce.number().int().min(0),
     weightGrams: z.coerce.number().int().min(0).max(100000),
     sizes: z.string().optional(),
@@ -67,6 +74,7 @@ export default function RegisterMenuItem() {
       productGroup: "BORDADOS",
       embroiderySubgroup: "BLUSAS",
       stock: 1,
+      price: "",
       weightGrams: 0,
       sizes: "S, M, L",
       colors: "",
@@ -89,6 +97,7 @@ export default function RegisterMenuItem() {
         onSubmit={form.handleSubmit(async (values) => {
           mutation.mutate({
             ...values,
+            price: values.price.trim() === "" ? null : Number(values.price),
             currency: "$",
             sizes:
               values.sizes
@@ -219,10 +228,20 @@ export default function RegisterMenuItem() {
             name="price"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Precio</FormLabel>
+                <FormLabel>Precio (opcional)</FormLabel>
                 <FormControl>
-                  <Input {...field} type="number" step="0.01" />
+                  <Input
+                    {...field}
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    placeholder="Dejar vacío para consultar"
+                  />
                 </FormControl>
+                <p className="text-muted-foreground text-xs">
+                  Si no publicas un precio, las personas podrán consultarlo por
+                  WhatsApp.
+                </p>
                 <FormMessage />
               </FormItem>
             )}
@@ -250,8 +269,8 @@ export default function RegisterMenuItem() {
                   <Input {...field} type="number" min={0} max={100000} />
                 </FormControl>
                 <p className="text-muted-foreground text-xs">
-                  Estima el peso de una unidad de esta prenda. Si no lo
-                  conoces, déjalo en 0 para usar el peso predeterminado de la
+                  Estima el peso de una unidad de esta prenda. Si no lo conoces,
+                  déjalo en 0 para usar el peso predeterminado de la
                   configuración general de envíos.
                 </p>
                 <FormMessage />

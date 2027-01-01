@@ -308,6 +308,12 @@ export const orderRouter = createTRPCRouter({
             message: `Stock insuficiente para ${product?.name ?? "un producto"}`,
           });
         }
+        if (product.price === null || product.price <= 0) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: `${product.name} no tiene un precio publicado. Consulta su precio por WhatsApp antes de comprar.`,
+          });
+        }
         return {
           product,
           quantity: item.quantity,

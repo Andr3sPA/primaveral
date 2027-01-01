@@ -54,6 +54,7 @@ function createMemoryDatabase(
   options: {
     userAddressColumnsPresent?: boolean;
     paymentStatus?: string;
+    productPrice?: number | null;
   } = {},
 ) {
   const userAddressColumnsPresent = options.userAddressColumnsPresent ?? true;
@@ -69,7 +70,7 @@ function createMemoryDatabase(
     name: string;
     image: string;
     currency: string;
-    price: number;
+    price: number | null;
     weightGrams: number;
     stock: number;
     available: boolean;
@@ -84,7 +85,7 @@ function createMemoryDatabase(
         name: "Blusa",
         image: "https://res.cloudinary.com/demo/image/upload/sample.jpg",
         currency: "$",
-        price: 25,
+        price: options.productPrice === undefined ? 25 : options.productPrice,
         weightGrams: 500,
         stock: 5,
         available: true,
@@ -1314,6 +1315,25 @@ test("order creation rejects destinations without a route-specific rate", async 
   assert.equal(orders.length, 0);
 });
 
+test("order creation rejects an unpriced product instead of creating a free order", async () => {
+  const { database, orders } = createMemoryDatabase({ productPrice: null });
+  const caller = createCaller(createContext(database));
+
+  await assert.rejects(
+    caller.order.createNew({
+      items: [{ productId: "c123456789012345678901234", quantity: 1 }],
+      address: "Calle 10 # 20-30",
+      municipality: "Bogotá",
+      department: "Cundinamarca",
+      email: "customer@example.test",
+      phone: "3105551234",
+      ...testShipping,
+    }),
+    /no tiene un precio publicado/i,
+  );
+  assert.equal(orders.length, 0);
+});
+
 test("product names preserve Spanish accents and ñ through API validation", () => {
   const product = productInputSchema.parse({
     name: "  Bolso Rai\u0301z y Niño  ",
@@ -1324,6 +1344,24 @@ test("product names preserve Spanish accents and ñ through API validation", () 
 
   assert.equal(product.name, "Bolso Raíz y Niño");
   assert.equal(product.name.includes("?"), false);
+});
+
+test("product registration accepts a missing price but rejects a zero price", () => {
+  const product = {
+    name: "Bolso Raíz",
+    productGroup: "NO_BORDADOS" as const,
+    embroiderySubgroup: null,
+  };
+
+  assert.equal(productInputSchema.parse(product).price, null);
+  assert.equal(
+    productInputSchema.parse({ ...product, price: 25000 }).price,
+    25000,
+  );
+  assert.equal(
+    productInputSchema.safeParse({ ...product, price: 0 }).success,
+    false,
+  );
 });
 
 test("product registration never opts into automatic social publication", () => {

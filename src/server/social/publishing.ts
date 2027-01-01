@@ -143,6 +143,12 @@ export function createPublicationPayload(
   if (!appUrl) {
     throw new Error("APP_URL es necesario para publicar productos.");
   }
+  if (item.price === null) {
+    throw new PublicationInputError(
+      "PRICE_REQUIRED",
+      "Agrega un precio al producto antes de publicarlo en redes.",
+    );
+  }
 
   const origin = new URL(appUrl).origin;
   const payload = {

@@ -44,6 +44,23 @@ export function createAvailabilityWhatsAppUrl({
   return url.toString();
 }
 
+export function createProductInquiryWhatsAppUrl({
+  productName,
+  productUrl,
+}: {
+  productName: string;
+  productUrl: string;
+}) {
+  const clean = (value: string) => value.replace(/[\r\n\t]+/g, " ").trim();
+  const details = [
+    `Hola, quisiera consultar el precio y la disponibilidad de ${clean(productName)}.`,
+    `Producto: ${productUrl}`,
+  ].join("\n");
+  const url = new URL(WHATSAPP_CHAT_URL);
+  url.searchParams.set("text", details);
+  return url.toString();
+}
+
 export function createOrderSupportWhatsAppUrl({
   orderId,
   createdAt,

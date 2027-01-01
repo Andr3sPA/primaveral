@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { getProductImages } from "@/lib/product-images";
 import {
   createAvailabilityWhatsAppUrl,
+  createProductInquiryWhatsAppUrl,
   WHATSAPP_CHAT_URL,
 } from "@/lib/social-links";
 
@@ -26,7 +27,7 @@ interface MenuItemDetailsProps {
   description?: string;
   inStock?: boolean;
   stockCount?: number;
-  price?: number;
+  price?: number | null;
   prefix?: string;
   category?: string;
   sizes?: string[];
@@ -43,7 +44,7 @@ function MenuItemDetails({
   images = [],
   inStock,
   prefix = "$",
-  price = 0,
+  price,
   title = "Prenda",
   category = "Colección",
   sizes = [],
@@ -53,6 +54,7 @@ function MenuItemDetails({
   leadTimeDays = 0,
   requiresAvailabilityConfirmation = false,
 }: MenuItemDetailsProps) {
+  const hasPrice = typeof price === "number" && price > 0;
   const { addItem } = useCart();
   const router = useRouter();
   const [selectedSize, setSelectedSize] = useState(sizes[0] ?? "");
@@ -64,7 +66,7 @@ function MenuItemDetails({
   const [isFavorite, setIsFavorite] = useState(false);
 
   const handleAdd = (goToCheckout = false) => {
-    if (!inStock) return;
+    if (!inStock || typeof price !== "number" || price <= 0) return;
     if (sizes.length && !selectedSize) {
       toast.error("Elige una talla para continuar");
       return;
@@ -183,10 +185,11 @@ function MenuItemDetails({
               {description ??
                 "Una pieza especial, pensada para acompañarte durante mucho tiempo."}
             </p>
-            <div className="mt-7 flex items-end justify-between">
-              <p className="font-display text-primary text-4xl font-semibold">
-                {prefix}
-                {price.toLocaleString("es-CO")}
+            <div className="mt-7 flex items-end justify-between gap-4">
+              <p className="font-display text-primary text-3xl font-semibold sm:text-4xl">
+                {hasPrice && typeof price === "number"
+                  ? `${prefix}${price.toLocaleString("es-CO")}`
+                  : "Precio por consultar"}
               </p>
               <span
                 className={cn(
@@ -270,7 +273,39 @@ function MenuItemDetails({
             )}
 
             <div className="grid gap-3 sm:grid-cols-2">
-              {requiresAvailabilityConfirmation ? (
+              {!hasPrice ? (
+                <div className="space-y-3 sm:col-span-2">
+                  <p className="rounded-xl bg-[#f2eaf5] p-4 text-base leading-6 text-[#35203f]">
+                    Consulta por WhatsApp el precio y la disponibilidad de esta
+                    prenda. Te ayudaremos con gusto.
+                  </p>
+                  <Button
+                    asChild
+                    size="lg"
+                    className="h-14 w-full min-w-0 rounded-full bg-[#075e54] px-3 text-center text-base leading-5 whitespace-normal text-white hover:bg-[#064e46] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#075e54]"
+                  >
+                    <a
+                      href={WHATSAPP_CHAT_URL}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        window.open(
+                          createProductInquiryWhatsAppUrl({
+                            productName: title,
+                            productUrl: `${window.location.origin}/menu/${id}`,
+                          }),
+                          "_blank",
+                          "noopener,noreferrer",
+                        );
+                      }}
+                    >
+                      <MessageCircle className="h-5 w-5" aria-hidden="true" />
+                      Consultar precio y disponibilidad
+                    </a>
+                  </Button>
+                </div>
+              ) : requiresAvailabilityConfirmation ? (
                 <div className="space-y-3 sm:col-span-2">
                   <p className="rounded-xl bg-[#f2eaf5] p-4 text-base leading-6 text-[#35203f]">
                     Confirma por WhatsApp que esta prenda y la opción elegida
@@ -326,14 +361,29 @@ function MenuItemDetails({
                 </>
               )}
             </div>
-            {!requiresAvailabilityConfirmation && (
+            {hasPrice && !requiresAvailabilityConfirmation && (
               <Button
                 asChild
                 size="lg"
                 variant="outline"
                 className="mt-3 h-12 w-full rounded-full border-[#128c7e] text-[#075e54] hover:bg-[#e8f7f4]"
               >
-                <a href={WHATSAPP_CHAT_URL} target="_blank" rel="noreferrer">
+                <a
+                  href={WHATSAPP_CHAT_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    window.open(
+                      createAvailabilityWhatsAppUrl({
+                        productName: title,
+                        productUrl: `${window.location.origin}/menu/${id}`,
+                      }),
+                      "_blank",
+                      "noopener,noreferrer",
+                    );
+                  }}
+                >
                   <MessageCircle className="h-4 w-4" />
                   Consultar por WhatsApp
                 </a>

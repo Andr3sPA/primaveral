@@ -19,7 +19,12 @@ const productInputFields = z.object({
     .transform((name) => name.normalize("NFC")),
   description: z.string().trim().max(500).optional(),
   currency: z.string().length(1).default("$"),
-  price: z.number().finite().positive("El precio debe ser mayor a cero"),
+  price: z
+    .number()
+    .finite()
+    .positive("El precio debe ser mayor a cero")
+    .nullable()
+    .default(null),
   image: z.string().url().nullable().optional(),
   images: z.array(z.string().url()).max(8).default([]),
   productGroup: z.nativeEnum(ProductGroup),
