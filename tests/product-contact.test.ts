@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   createAvailabilityWhatsAppUrl,
   createOrderSupportWhatsAppUrl,
+  createProductInquiryWhatsAppUrl,
   createShippingQuoteSupportWhatsAppUrl,
 } from "../src/lib/social-links";
 import { getProductImages } from "../src/lib/product-images";
@@ -45,6 +46,25 @@ test("availability contact link includes product details when no variants apply"
 
   assert.match(url.searchParams.get("text") ?? "", /Bolso/);
   assert.doesNotMatch(url.searchParams.get("text") ?? "", /Talla:|Color:/);
+});
+
+test("product price inquiry opens the existing WhatsApp chat with the exact product", () => {
+  const productName = "Vestido Ñandú & Sol";
+  const productUrl = "https://primaveral.example/menu/product-3";
+  const url = new URL(
+    createProductInquiryWhatsAppUrl({ productName, productUrl }),
+  );
+
+  assert.equal(
+    url.origin + url.pathname,
+    "https://api.whatsapp.com/message/L4SSJI6CVEXJL1",
+  );
+  assert.equal(
+    url.searchParams.get("text"),
+    `Hola, quisiera consultar el precio y la disponibilidad de ${productName}.\nProducto: ${productUrl}`,
+  );
+  assert.match(url.search, /%C3%91/);
+  assert.match(url.search, /%2Fmenu%2Fproduct-3/);
 });
 
 test("order support link shares useful order context through the existing WhatsApp chat", () => {

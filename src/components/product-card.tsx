@@ -9,6 +9,7 @@ import { useCart } from "@/contexts/CartContext";
 import { formatCOP } from "@/lib/format-currency";
 import {
   createAvailabilityWhatsAppUrl,
+  createProductInquiryWhatsAppUrl,
   WHATSAPP_CHAT_URL,
 } from "@/lib/social-links";
 import { getProductCategoryLabel } from "@/lib/product-categories";
@@ -19,6 +20,7 @@ type Product = RouterOutputs["menu"]["getPublicMenuItems"][number];
 export function ProductCard({ item }: { item: Product }) {
   const { addItem } = useCart();
   const isAvailable = isCatalogProductAvailable(item);
+  const hasPrice = typeof item.price === "number" && item.price > 0;
   return (
     <article className="group">
       <Link href={`/menu/${item.id}`} className="block">
@@ -70,11 +72,34 @@ export function ProductCard({ item }: { item: Product }) {
             </p>
           </div>
           <p className="store-price text-store-ink shrink-0 text-right font-semibold">
-            {formatCOP(item.price)}
+            {hasPrice && typeof item.price === "number"
+              ? formatCOP(item.price)
+              : "Precio por consultar"}
           </p>
         </div>
       </Link>
-      {item.requiresAvailabilityConfirmation ? (
+      {!hasPrice ? (
+        <a
+          href={WHATSAPP_CHAT_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#075e54] px-4 py-3 text-center text-base font-semibold text-white transition hover:bg-[#064e46] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#075e54]"
+          onClick={(event) => {
+            event.preventDefault();
+            window.open(
+              createProductInquiryWhatsAppUrl({
+                productName: item.name,
+                productUrl: `${window.location.origin}/menu/${item.id}`,
+              }),
+              "_blank",
+              "noopener,noreferrer",
+            );
+          }}
+        >
+          <MessageCircle className="h-5 w-5" aria-hidden="true" />
+          Consultar precio por WhatsApp
+        </a>
+      ) : item.requiresAvailabilityConfirmation ? (
         <a
           href={WHATSAPP_CHAT_URL}
           target="_blank"
@@ -100,6 +125,7 @@ export function ProductCard({ item }: { item: Product }) {
           type="button"
           className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-[#6f4a7c] px-4 py-2.5 text-base font-medium text-[#48235c] transition hover:bg-[#48235c] hover:text-white"
           onClick={() => {
+            if (typeof item.price !== "number" || item.price <= 0) return;
             addItem({
               id: item.id,
               title: item.name,

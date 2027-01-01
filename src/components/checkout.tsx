@@ -12,7 +12,11 @@ import { z } from "zod";
 import { api } from "@/trpc/react";
 import { useCart } from "@/contexts/CartContext";
 import { formatCOP } from "@/lib/format-currency";
-import { createShippingQuoteSupportWhatsAppUrl } from "@/lib/social-links";
+import {
+  createProductInquiryWhatsAppUrl,
+  createShippingQuoteSupportWhatsAppUrl,
+  WHATSAPP_CHAT_URL,
+} from "@/lib/social-links";
 import {
   ColombiaDepartmentSelect,
   ColombiaMunicipalitySelect,
@@ -82,7 +86,16 @@ export function Checkout() {
   const profileQuery = api.user.getProfile.useQuery(undefined, {
     enabled: isAuthenticated,
   });
+  const catalogQuery = api.menu.getPublicMenuItems.useQuery();
   const wompiAvailability = api.order.getWompiAvailability.useQuery();
+  const unpricedCartItems = catalogQuery.data
+    ? items.filter(
+        (item) =>
+          catalogQuery.data.find((product) => product.id === item.id)?.price ===
+          null,
+      )
+    : [];
+  const hasUnpricedCartItems = unpricedCartItems.length > 0;
   const municipality = form.watch("municipality");
   const department = form.watch("department");
   const address = form.watch("address");
@@ -113,6 +126,8 @@ export function Checkout() {
     {
       enabled:
         items.length > 0 &&
+        catalogQuery.isSuccess &&
+        !hasUnpricedCartItems &&
         municipality.trim().length >= 2 &&
         department.trim().length >= 2,
       staleTime: 30_000,
@@ -130,10 +145,10 @@ export function Checkout() {
     !shippingQuote.isFetching &&
     !shippingQuote.isError &&
     shippingQuote.data?.available
-    ? shippingQuote.data.options.find(
-        (option) => option.id === selectedShippingRateId,
-      )
-    : undefined;
+      ? shippingQuote.data.options.find(
+          (option) => option.id === selectedShippingRateId,
+        )
+      : undefined;
   const shippingQuoteUnavailable =
     items.length > 0 &&
     municipality.trim().length >= 2 &&
@@ -209,6 +224,9 @@ export function Checkout() {
       wompiAvailability.isLoading ||
       wompiAvailability.isError ||
       !wompiAvailability.data?.available ||
+      catalogQuery.isLoading ||
+      catalogQuery.isError ||
+      hasUnpricedCartItems ||
       quoteIsDebouncing ||
       shippingQuote.isFetching ||
       shippingQuote.isError ||
@@ -414,93 +432,169 @@ export function Checkout() {
               <h2 className="font-display text-xl font-semibold text-[#48235c]">
                 Resumen
               </h2>
-              <div className="mt-5 space-y-4">
-                {items.map((item) => (
-                  <div
-                    key={`${item.id}-${item.size}-${item.color}`}
-                    className="flex flex-col gap-3 border-b border-[#eee5f0] py-4 last:border-b-0 sm:flex-row sm:items-center"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-[#f2eaf5]">
-                        {item.imageUrl && (
-                          <Image
-                            src={item.imageUrl}
-                            alt=""
-                            width={56}
-                            height={56}
-                            className="h-full w-full object-cover"
-                          />
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-base font-medium break-words text-[#35203f]">
-                          {item.title}
-                        </p>
-                        <p className="store-price text-base text-[#514060]">
-                          {formatCOP(item.price)}
-                        </p>
-                        {item.fulfillmentType === "SOURCED_TO_ORDER" && (
-                          <p className="mt-1 text-sm text-[#514060]">
-                            Entrega estimada:{" "}
-                            {item.leadTimeDays && item.leadTimeDays > 0
-                              ? `${item.leadTimeDays} ${item.leadTimeDays === 1 ? "día" : "días"}`
-                              : "por confirmar"}
-                          </p>
-                        )}
-                        <div className="mt-2 flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            aria-label={`Quitar una unidad de ${item.title}`}
-                            onClick={() =>
-                              updateQuantity(
-                                item.id,
-                                item.quantity - 1,
-                                item.size,
-                                item.color,
-                              )
-                            }
-                            className="grid min-h-11 min-w-11 place-items-center rounded-full border border-[#bcaac5] text-[#48235c] hover:bg-[#f5eaf4]"
+              {hasUnpricedCartItems && (
+                <div
+                  role="alert"
+                  className="mt-4 space-y-3 rounded-xl border border-[#d6c3dd] bg-[#f8f4f9] p-4 text-base leading-6 text-[#35203f]"
+                >
+                  <p className="font-semibold">
+                    Hay productos en tu bolsa sin precio publicado. Consulta su
+                    precio o quítalos para continuar.
+                  </p>
+                  {unpricedCartItems.map((item) => {
+                    const product = catalogQuery.data?.find(
+                      (candidate) => candidate.id === item.id,
+                    );
+                    return (
+                      <div
+                        key={`${item.id}-${item.size}-${item.color}`}
+                        className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e7dbea] pt-3"
+                      >
+                        <span className="font-medium">
+                          {product?.name ?? item.title}
+                        </span>
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            asChild
+                            className="min-h-11 rounded-full bg-[#075e54] text-white hover:bg-[#064e46]"
                           >
-                            <Minus className="h-4 w-4" />
-                          </button>
-                          <span className="text-base">{item.quantity}</span>
-                          <button
+                            <a
+                              href={WHATSAPP_CHAT_URL}
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={(event) => {
+                                event.preventDefault();
+                                window.open(
+                                  createProductInquiryWhatsAppUrl({
+                                    productName: product?.name ?? item.title,
+                                    productUrl: `${window.location.origin}/menu/${item.id}`,
+                                  }),
+                                  "_blank",
+                                  "noopener,noreferrer",
+                                );
+                              }}
+                            >
+                              Consultar precio por WhatsApp
+                            </a>
+                          </Button>
+                          <Button
                             type="button"
-                            aria-label={`Agregar una unidad de ${item.title}`}
-                            onClick={() =>
-                              updateQuantity(
-                                item.id,
-                                item.quantity + 1,
-                                item.size,
-                                item.color,
-                              )
-                            }
-                            className="grid min-h-11 min-w-11 place-items-center rounded-full border border-[#bcaac5] text-[#48235c] hover:bg-[#f5eaf4]"
-                          >
-                            <Plus className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
+                            variant="outline"
+                            className="min-h-11 rounded-full"
                             onClick={() =>
                               removeItem(item.id, item.size, item.color)
                             }
-                            className="inline-flex min-h-11 items-center px-2 text-base text-[#48235c] underline-offset-4 hover:underline"
                           >
-                            Quitar
-                          </button>
+                            Quitar de la bolsa
+                          </Button>
                         </div>
                       </div>
+                    );
+                  })}
+                </div>
+              )}
+              <div className="mt-5 space-y-4">
+                {items.map((item) => {
+                  const product = catalogQuery.data?.find(
+                    (candidate) => candidate.id === item.id,
+                  );
+                  const currentPrice =
+                    product?.price === null ? null : item.price;
+                  return (
+                    <div
+                      key={`${item.id}-${item.size}-${item.color}`}
+                      className="flex flex-col gap-3 border-b border-[#eee5f0] py-4 last:border-b-0 sm:flex-row sm:items-center"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-[#f2eaf5]">
+                          {item.imageUrl && (
+                            <Image
+                              src={item.imageUrl}
+                              alt=""
+                              width={56}
+                              height={56}
+                              className="h-full w-full object-cover"
+                            />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-base font-medium break-words text-[#35203f]">
+                            {product?.name ?? item.title}
+                          </p>
+                          <p className="store-price text-base text-[#514060]">
+                            {currentPrice === null
+                              ? "Precio por consultar"
+                              : formatCOP(currentPrice)}
+                          </p>
+                          {item.fulfillmentType === "SOURCED_TO_ORDER" && (
+                            <p className="mt-1 text-sm text-[#514060]">
+                              Entrega estimada:{" "}
+                              {item.leadTimeDays && item.leadTimeDays > 0
+                                ? `${item.leadTimeDays} ${item.leadTimeDays === 1 ? "día" : "días"}`
+                                : "por confirmar"}
+                            </p>
+                          )}
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              aria-label={`Quitar una unidad de ${item.title}`}
+                              onClick={() =>
+                                updateQuantity(
+                                  item.id,
+                                  item.quantity - 1,
+                                  item.size,
+                                  item.color,
+                                )
+                              }
+                              className="grid min-h-11 min-w-11 place-items-center rounded-full border border-[#bcaac5] text-[#48235c] hover:bg-[#f5eaf4]"
+                            >
+                              <Minus className="h-4 w-4" />
+                            </button>
+                            <span className="text-base">{item.quantity}</span>
+                            <button
+                              type="button"
+                              aria-label={`Agregar una unidad de ${item.title}`}
+                              onClick={() =>
+                                updateQuantity(
+                                  item.id,
+                                  item.quantity + 1,
+                                  item.size,
+                                  item.color,
+                                )
+                              }
+                              className="grid min-h-11 min-w-11 place-items-center rounded-full border border-[#bcaac5] text-[#48235c] hover:bg-[#f5eaf4]"
+                            >
+                              <Plus className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                removeItem(item.id, item.size, item.color)
+                              }
+                              className="inline-flex min-h-11 items-center px-2 text-base text-[#48235c] underline-offset-4 hover:underline"
+                            >
+                              Quitar
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                      <p className="store-price self-end text-base font-semibold text-[#35203f] sm:self-center">
+                        {currentPrice === null
+                          ? "Precio por consultar"
+                          : formatCOP(currentPrice * item.quantity)}
+                      </p>
                     </div>
-                    <p className="store-price self-end text-base font-semibold text-[#35203f] sm:self-center">
-                      {formatCOP(item.price * item.quantity)}
-                    </p>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
               <div className="mt-6 space-y-2 border-t border-[#e7dbea] pt-5 text-base text-[#35203f]">
                 <p className="flex justify-between gap-3">
                   <span>Subtotal de productos</span>
-                  <span className="store-price">{formatCOP(subtotal)}</span>
+                  <span className="store-price">
+                    {hasUnpricedCartItems
+                      ? "Por confirmar"
+                      : formatCOP(subtotal)}
+                  </span>
                 </p>
                 <p className="flex justify-between gap-3">
                   <span>Costo de envío</span>
@@ -515,11 +609,13 @@ export function Checkout() {
                 <p className="flex justify-between gap-3 border-t border-[#e7dbea] pt-2 text-lg font-semibold">
                   <span>Total</span>
                   <span className="store-price">
-                    {selectedShippingOption
-                      ? formatCOP(
-                          subtotal + selectedShippingOption.shippingCost,
-                        )
-                      : "Por confirmar"}
+                    {hasUnpricedCartItems
+                      ? "Por confirmar"
+                      : selectedShippingOption
+                        ? formatCOP(
+                            subtotal + selectedShippingOption.shippingCost,
+                          )
+                        : "Por confirmar"}
                   </span>
                 </p>
               </div>
@@ -537,7 +633,7 @@ export function Checkout() {
                   <Button
                     asChild
                     variant="outline"
-                    className="min-h-11 w-full whitespace-normal text-base sm:w-auto"
+                    className="min-h-11 w-full text-base whitespace-normal sm:w-auto"
                   >
                     <a
                       href={createShippingQuoteSupportWhatsAppUrl({
@@ -858,6 +954,9 @@ export function Checkout() {
                   disabled={
                     createOrder.isPending ||
                     !items.length ||
+                    catalogQuery.isLoading ||
+                    catalogQuery.isError ||
+                    hasUnpricedCartItems ||
                     (isAuthenticated && profileQuery.isLoading) ||
                     quoteIsDebouncing ||
                     shippingQuote.isFetching ||

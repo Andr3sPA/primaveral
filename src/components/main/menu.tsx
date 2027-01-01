@@ -104,7 +104,9 @@ export default function Menu() {
                 )}
               </p>
               <span className="store-price bg-store-accent text-store-ink mt-5 w-fit rounded-lg px-4 py-2 text-xl font-bold">
-                {formatCOP(featuredProduct.price)}
+                {featuredProduct.price === null || featuredProduct.price <= 0
+                  ? "Precio por consultar"
+                  : formatCOP(featuredProduct.price)}
               </span>
               <span className="mt-5 inline-flex items-center gap-2 text-base font-semibold text-[#48235c]">
                 Conocer la prenda{" "}

@@ -41,7 +41,7 @@ export default function EditMenuItemDialog({
     menuItem.description ?? "",
   );
   const [currency, setCurrency] = React.useState(menuItem.currency);
-  const [price, setPrice] = React.useState(menuItem.price.toString());
+  const [price, setPrice] = React.useState(menuItem.price?.toString() ?? "");
   const [weightGrams, setWeightGrams] = React.useState(
     menuItem.weightGrams.toString(),
   );
@@ -86,7 +86,7 @@ export default function EditMenuItemDialog({
       name,
       description: description || undefined,
       currency,
-      price: parseFloat(price),
+      price: price.trim() === "" ? null : Number(price),
       image: images[0] ?? null,
       images,
       productGroup,
@@ -139,15 +139,19 @@ export default function EditMenuItemDialog({
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <Label htmlFor="price">Precio</Label>
+              <Label htmlFor="price">Precio (opcional)</Label>
               <Input
                 id="price"
                 type="number"
+                min="0.01"
                 step="0.01"
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
-                required
+                placeholder="Dejar vacío para consultar"
               />
+              <p className="text-muted-foreground mt-1 text-xs">
+                Sin precio, las personas podrán consultarlo por WhatsApp.
+              </p>
             </div>
             <div>
               <Label htmlFor="currency">Moneda</Label>

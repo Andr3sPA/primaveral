@@ -234,7 +234,11 @@ export function MenuItemsTable() {
           const price = cell.getValue<MenuItem["price"]>();
           const currency = row.original.currency;
 
-          return (
+          return price === null ? (
+            <span className="text-muted-foreground text-sm">
+              Precio por consultar
+            </span>
+          ) : (
             <div className="flex items-center gap-1 font-medium">
               <DollarSign className="size-4" />
               {price.toLocaleString()} {currency}

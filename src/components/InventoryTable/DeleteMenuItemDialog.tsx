@@ -19,7 +19,6 @@ interface MenuItem {
   name: string;
   description: string | null;
   currency: string;
-  price: number;
   available: boolean;
   createdAt: Date;
   updatedAt: Date;

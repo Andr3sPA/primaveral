@@ -72,7 +72,7 @@ model MenuItem {
   name                             String
   description                      String?
   currency                         String               @default("$")
-  price                            Float
+  price                            Float?
   available                        Boolean              @default(true)
   productGroup                     ProductGroup
   embroiderySubgroup               EmbroiderySubgroup?

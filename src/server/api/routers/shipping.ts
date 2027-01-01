@@ -64,6 +64,21 @@ export const shippingRouter = createTRPCRouter({
       ctx.db.shippingRate.findMany({ where: { active: true } }),
       ctx.db.shippingSettings.findUnique({ where: { id: "primary" } }),
     ]);
+    if (products.length !== productIds.length) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "Uno de los productos ya no está disponible.",
+      });
+    }
+    if (
+      products.some((product) => product.price === null || product.price <= 0)
+    ) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message:
+          "Este producto no tiene un precio publicado. Consulta su precio por WhatsApp antes de comprar.",
+      });
+    }
 
     const quote = await quoteShippingWithEnvia({
       lines: input.items,
@@ -76,7 +91,14 @@ export const shippingRouter = createTRPCRouter({
       postalCode: input.postalCode,
       declaredValue: input.items.reduce((subtotal, item) => {
         const product = products.find(({ id }) => id === item.productId);
-        return subtotal + (product?.price ?? 0) * item.quantity;
+        if (!product?.price || product.price <= 0) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message:
+              "Uno de los productos no tiene un precio publicado. Consulta su precio por WhatsApp antes de comprar.",
+          });
+        }
+        return subtotal + product.price * item.quantity;
       }, 0),
     });
     if (!quote.available) return quote;

@@ -1,0 +1,2 @@
+ALTER TABLE "MenuItem"
+ALTER COLUMN "price" DROP NOT NULL;

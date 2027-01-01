@@ -347,7 +347,10 @@ export default function InventoryPage() {
                             aria-label={`Editar ${product.name}`}
                           >
                             <span>Editar {product.name}</span>
-                            <Pencil className="size-4 shrink-0" aria-hidden="true" />
+                            <Pencil
+                              className="size-4 shrink-0"
+                              aria-hidden="true"
+                            />
                           </button>
                         }
                       />
@@ -356,8 +359,10 @@ export default function InventoryPage() {
                           product.productGroup,
                           product.embroiderySubgroup,
                         )}{" "}
-                        · {product.currency}
-                        {product.price.toFixed(2)}
+                        ·{" "}
+                        {product.price === null
+                          ? "Precio por consultar"
+                          : `${product.currency}${product.price.toFixed(2)}`}
                       </p>
                       <button
                         className={`mt-3 rounded-full px-3 py-1 text-xs font-medium ${product.available ? "bg-emerald-100 text-emerald-700" : "bg-stone-100 text-stone-500"}`}
